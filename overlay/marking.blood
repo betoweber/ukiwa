@@ -97,6 +97,14 @@ priv fn App.marked_areas(a: App) -> Vec<Vec<Area>> {
         if i < a.view.parts.len() { pieces = a.areas(a.view.parts[i]) }
         if pieces.is_empty() && i < a.view.lines.len() { pieces = a.areas(a.view.lines[i]) }
         if pieces.is_empty() && i < a.view.boxes.len() { pieces = a.areas(Vec.filled(1, a.view.boxes[i].clone())) }
+        // The reader has room on both sides of a line, which would show as a tab beside a dark box.
+        for k in 0..pieces.len() {
+            let room = pieces[k].h / 5
+            if pieces[k].w > pieces[k].h * 2 {
+                pieces[k].x += room
+                pieces[k].w -= room * 2
+            }
+        }
         out.push([Area { x: p.x - a.seen.area.x, y: p.y - a.seen.area.y, w: p.w, h: p.h } for p in pieces])
     }
     move out
@@ -122,6 +130,7 @@ pub fn App.marking_heard(mut a: App) needs { Host } {
         if !a.marking.is_empty() {
             if std.mem.take(mut a.marking[0].full) is .Some(v) { a.view = move v }
             a.marking[0].told = .Empty
+            a.marking[0].failed = a.marking[0].boxed
             a.marking[0].stale = true
         }
         a.waiting = false
@@ -179,6 +188,7 @@ priv fn App.read_box(mut a: App, box: Area) needs { Host } {
     if !a.write_shot() { return }
     let all = std.mem.replace(mut a.view, View.new())
     a.marking[0].full = .Some(move all)
+    a.marking[0].boxed = .Some(box)
     a.marking[0].told = .Searching
     a.marking[0].stale = true
     a.begin_view()
@@ -201,7 +211,14 @@ pub fn App.marking_event(mut a: App, what: Happening) -> bool needs { Host } {
     match what {
         .Pressed { button, x, y, .. } => {
             if button == 3 { a.close() }
-            else if button == 1 { a.marking[0].press = .Some((x, y)) }
+            else if button == 1 {
+                a.marking[0].press = .Some((x, y))
+                if a.marking[0].failed is .Some(_) {
+                    a.marking[0].failed = .None
+                    a.marking[0].told = if a.marking[0].blocks.is_empty() { .Nothing } else { .Ready }
+                    a.marking[0].stale = true
+                }
+            }
         }
         .Moved { x, y, .. } => {
             if a.marking[0].press is .Some(from) {
@@ -225,7 +242,10 @@ pub fn App.marking_event(mut a: App, what: Happening) -> bool needs { Host } {
             a.marking[0].press = .None
             if std.mem.take(mut a.marking[0].drawn) is .Some(box) {
                 a.marking[0].stale = true
-                if too_small(box) { a.marking[0].told = .Small } else { a.read_box(box) }
+                if too_small(box) {
+                    a.marking[0].told = .Small
+                    a.marking[0].failed = .Some(box)
+                } else { a.read_box(box) }
             } else if over is .Some(i) && ready { a.read_chosen(i) }
         }
         .Typed { mods, key } => {
@@ -252,7 +272,7 @@ pub fn App.marking_event(mut a: App, what: Happening) -> bool needs { Host } {
 pub fn App.paint_marking(mut a: App) needs { Host } {
     if a.marking.is_empty() { return }
     let now = std.sys.Clock.now()
-    let canvas = a.marking[0].paint(mut a.fonts, a.scale, theme_of(a.settings.theme).colors, a.settings.language, a.stage.pointer_out())
+    let canvas = a.marking[0].paint(mut a.fonts, std.num.max(a.scale, 1.0), theme_of(a.settings.theme).colors, a.settings.language, a.stage.pointer_out())
     a.marking[0].stale = false
     a.marking[0].painted = now
     a.stage.aim(a.seen)
