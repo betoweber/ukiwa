@@ -728,6 +728,7 @@ main:has(.intro){padding:0}
 .slider input::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--surface)}
 /* What each end means: solid and see-through, a small strip and a large one. */
 .slider>span{display:grid;place-items:center;flex:none;width:22px;color:var(--soft);font-weight:600;line-height:1}
+.slider.size{position:relative}.slider.size::after{content:"";position:absolute;left:50%;bottom:2px;width:2px;height:7px;border-radius:1px;background:var(--edge);translate:-50% 0;pointer-events:none}
 .slider.size>span:first-child{font-size:13px}
 .slider.size>span:last-child{font-size:20px}
 .slider.ground>span::before{content:"";width:18px;height:18px;border-radius:5px;background:var(--soft)}

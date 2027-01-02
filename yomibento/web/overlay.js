@@ -6,9 +6,8 @@ const TRANSLATIONS = [["show", msg("Shown")], ["tap", msg("When asked")], ["off"
 // What each level in Study sets in the strip, and the names of those for who chose another one before.
 const READS = { beginner: "romaji", intermediate: "kana", advanced: "none" };
 const READINGS = { romaji: msg("Kana and romaji"), kana: msg("Kana"), none: msg("None") };
-const SIZES = ["small", "normal", "large"], SIZE_NAMES = { small: msg("Small"), normal: msg("Normal"), large: msg("Large") };
-const SCALES = { small: .85, normal: 1, large: 1.25 };
-const GROUNDS = ["100", "95", "90", "85", "80"];
+const SIZES = ["70", "85", "100", "115", "130"];
+const GROUNDS = ["100", "90", "75", "60", "45", "30", "15"];
 const GROUPS = [["chosen", "設定済み", msg("With a choice")], ["open", "起動中", msg("Open now")], ["late", "最近", msg("Used lately")]];
 const WORDS = [["勇者", "ゆうしゃ", "noun"], ["よ", "", "particle"], ["この", "", "other"], ["村", "むら", "noun"], ["を", "", "particle"]];
 
@@ -86,7 +85,7 @@ export function overlaySettings(facts, level) {
   function look() {
     const strip = el("div", { class: "sample-strip", lang: "ja" }, WORDS.map(([word, kana, kind]) => el("span", { class: kind }, el("small", {}, kana), word)));
     return el("div", { class: "strip-look" },
-      row("大きさ", t("Size"), slider(t("Size"), "size", SIZES, facts.size, v => t(SIZE_NAMES[v]), "あ", v => strip.style.setProperty("--scale", SCALES[v]), v => change("size", v))),
+      row("大きさ", t("Size"), slider(t("Size"), "size", SIZES, facts.size, v => v + " %", "あ", v => strip.style.setProperty("--scale", v / 100), v => change("size", v))),
       row("背景", t("Background"), slider(t("Background"), "ground", GROUNDS, facts.ground, v => v + " %", "", v => strip.style.setProperty("--ground", v + "%"), v => change("ground", v))),
       el("div", { class: "sample", "aria-hidden": "true" }, strip));
   }

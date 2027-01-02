@@ -35,7 +35,7 @@ pub fn with_setting(s: Settings, name: str, value: str) -> Option<Settings> {
     let known: Vec<str> = match name {
         "reading" => ["romaji", "kana", "unknown", "none"]
         "translation" => ["show", "tap", "off"]
-        "size" => ["small", "normal", "large"]
+        "size" => sizes()
         "ground" => grounds()
         _ => []
     }

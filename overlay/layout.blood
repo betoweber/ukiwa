@@ -6,7 +6,8 @@ pub struct Page { pub scene: Scene, pub scale: f64, pub y: i64, pub pad: i64, pu
 
 pub fn scaled(scale: f64, n: i64) -> i64 { (n.to_f64() * scale + 0.5).to_i64() }
 pub fn Page.p(g: Page, n: i64) -> i64 { scaled(g.scale, n) }
-pub fn Page.size(g: Page, n: i64) -> u32 { g.p(n).to_u64().to_u32() }
+/// The size of letters that are `n` on the usual strip. A small strip does not take them under what can be told apart.
+pub fn Page.size(g: Page, n: i64) -> u32 { std.num.max(g.p(n), if n >= 15 { 12 } else if n >= 13 { 11 } else { 0 }).to_u64().to_u32() }
 /// A text of the program in the chosen language.
 pub fn Page.say(g: Page, english: str) -> str { say(g.lang, english) }
 
@@ -978,11 +979,11 @@ priv fn Page.sentence(mut g: Page, v: View, mut fonts: Fonts) needs { Letters } 
             tiles = tiles || c.tile
         }
         if rows > 0 { g.y += if tiles || tiles_before { g.p(8) } else { g.p(2) } }
-        let above = if has_above { g.p(READING) } else { 0 }
+        let above = if has_above { std.num.max(g.p(READING), small.to_i64() + 4) } else { 0 }
         // A row of other letters alone has no marks and no tiles to make room for.
         let plain = !tiles && !has_above && !has_below
         let base = above + g.p(if plain { 34 } else { BASE })
-        let height = above + g.p(if plain { 42 } else { WORDS }) + if has_below { g.p(LETTERS) } else { 0 }
+        let height = above + g.p(if plain { 42 } else { WORDS }) + if has_below { std.num.max(g.p(LETTERS), small.to_i64() + 4) } else { 0 }
         x = g.pad
         for i in from..end {
             let c = all[i].clone()

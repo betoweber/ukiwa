@@ -17,7 +17,7 @@ pub struct Settings {
     pub toggle_key: str = "Ctrl+Alt+Shift+J"
     pub theme: str = "grape"
     /// How big the strip is drawn: `size_factor` says by how much.
-    pub size: str = "normal"
+    pub size: str = "100"
     /// How much of what the strip lies on is there, of 100: `ground_of`.
     pub ground: str = "90"
     /// Where the strip is kept (place.blood), chosen in its menu; empty while each one opens by the text it reads.
@@ -268,29 +268,44 @@ pub fn keep_seen(data: str, it: Known, now: i64) needs { Sys, Native, std.sys.Fs
     let _ = write_programs(data, move rest, move one)
 }
 
+/// The sizes of the strip, of 100 of the usual one.
+pub fn sizes() -> Vec<str> { ["70", "85", "100", "115", "130"] }
+
 /// What to multiply the monitor's scale by.
 pub fn size_factor(size: str) -> f64 {
     match size {
-        "small" => 0.85
-        "large" => 1.25
+        "70" => 0.7
+        "85" => 0.85
+        "115" => 1.15
+        "130" => 1.3
         _ => 1.0
     }
 }
 
-/// How much of the sheet may be there, of 100. Under 80 the letters could not be told from a bright game.
-pub fn grounds() -> Vec<str> { ["80", "85", "90", "95", "100"] }
+/// How much of the sheet may be there, of 100. Under `SHEET_ALONE` the letters take their colour from what shows
+/// through and get an edge of the other one.
+pub fn grounds() -> Vec<str> { ["15", "30", "45", "60", "75", "90", "100"] }
 
-/// How much of a sheet is there, of 255. The card holds small text in full lines and lets less through.
+/// From here up the theme's own letters can be read over any game.
+pub const SHEET_ALONE: u64 = 75
+
+/// How much of a sheet is there, of 255. The card holds small text in full lines and never lets much through.
 pub fn ground_of(ground: str, card: bool) -> u32 {
-    let gone = 100 - (try { std.num.parse_u64(ground)? } catch { _ => 90 })
-    ((100 * 255 - gone * (if card { 153 } else { 255 }) + 50) / 100).to_u32()
+    let asked = try { std.num.parse_u64(ground)? } catch { _ => 90 }
+    let there = if card { 80 + (asked + 2) / 5 } else { asked }
+    ((there * 255 + 50) / 100).to_u32()
 }
 
 /// A missing or broken file means the defaults, and so does a theme, size or language there is not.
 pub fn settings_from(text: str) -> Settings {
     let s = try { std.json.decode<Settings>(text)? } catch { _ => Settings {} }
     s.theme = theme_of(s.theme).id
-    if s.size != "small" && s.size != "large" { s.size = "normal" }
+    // What an earlier version kept.
+    if s.size == "small" { s.size = "85" }
+    if s.size == "large" { s.size = "130" }
+    if !sizes().contains(s.size) { s.size = "100" }
+    if s.ground == "85" || s.ground == "95" { s.ground = "90" }
+    if s.ground == "80" { s.ground = "75" }
     if !grounds().contains(s.ground) { s.ground = "90" }
     if s.language != "pt" { s.language = "en" }
     move s
