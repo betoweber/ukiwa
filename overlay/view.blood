@@ -86,6 +86,8 @@ pub struct View {
     pub near: Option<Act>
     /// Whether the keyboard chose these and not the mouse.
     pub by_key: bool = false
+    /// Whether the strip's buttons are put away: nobody is at it.
+    pub bar_hidden: bool = false
     pub hands: Hands = .Free
     pub picked: Option<u64>
     /// Which of the dictionary's words the card shows, where the picked one may be several.

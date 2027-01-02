@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- The strip's buttons are there only while the mouse or the keys are on it; three dots stand for them meanwhile, and the strip is smaller.
 - Lines have a short date, and an eye with how often they were read. On a phone, removing and reporting stand at the side of the line.
 
 ### Fixed

@@ -1,0 +1,45 @@
+/// When the strip's buttons are there: with the mouse on the strip or the keys on it, and for a moment on the first
+/// readings, so that one learns that they exist.
+namespace yomibento.overlay
+
+/// They stay this long after the mouse has left, so that crossing to them does not take them away.
+priv const LINGER: u64 = 250_000_000
+priv const SHOWN_FIRST: u64 = 3_000_000_000
+priv const TIMES: u64 = 3
+
+pub fn App.bar_away(a: App) -> bool needs { Host } {
+    !a.under_mouse && a.bar_until == 0 && !a.view.by_key && a.view.phase == .Shown
+}
+
+/// A new line is there to be read.
+pub fn App.bar_introduced(mut a: App) needs { Host } {
+    let file = "${a.data}/bar.seen"
+    let seen = try { std.num.parse_u64(read_or_empty(file).trim())? } catch { _ => 0 }
+    if seen >= TIMES { return }
+    a.bar_until = std.sys.Clock.now() + SHOWN_FIRST
+    let _ = replace(file, "${seen + 1}")
+}
+
+/// The mouse is on the strip, or has left it.
+pub fn App.bar_mouse(mut a: App, on: bool) needs { Host } {
+    if on {
+        a.left_at = 0
+        if a.under_mouse { return }
+        a.under_mouse = true
+        if a.view.bar_hidden { a.draw() }
+    } else if a.under_mouse && a.left_at == 0 { a.left_at = std.sys.Clock.now() }
+}
+
+pub fn App.bar_tick(mut a: App, now: u64) needs { Host } {
+    let due = false
+    if a.left_at != 0 && now >= a.left_at + LINGER {
+        a.left_at = 0
+        a.under_mouse = false
+        due = true
+    }
+    if a.bar_until != 0 && now >= a.bar_until {
+        a.bar_until = 0
+        due = true
+    }
+    if due && a.stage.is_shown() && a.bar_away() != a.view.bar_hidden { a.draw() }
+}
