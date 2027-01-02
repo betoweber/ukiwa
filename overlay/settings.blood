@@ -342,6 +342,8 @@ pub struct LineRecord {
     pub at: i64
     pub text: str
     pub translation: str
+    /// The game or program it was read in; empty where that cannot be told.
+    pub source: str = ""
 }
 
 @derive(std.Json)

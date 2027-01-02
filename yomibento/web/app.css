@@ -507,6 +507,9 @@ progress::-moz-progress-bar{background:var(--mint);border-radius:7px}
 .meta span{min-width:0}
 .meta>button{flex:none}.meta>button:last-child{margin-right:-10px}
 .meta>span{margin-right:auto}
+.meta .when{display:flex;column-gap:6px;align-items:baseline}.when>span{flex:none;white-space:nowrap}.when>span+span::before{content:"·";margin-right:6px;color:var(--soft);opacity:.55}
+.when>.from{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;font-weight:500;color:color-mix(in srgb,var(--ink) 45%,var(--soft))}
+@media (max-width:640px){.meta .when{flex:1;flex-wrap:wrap;line-height:1.35}.when>.from{order:1;flex:0 0 100%}.when>.from::before{content:none}}
 @media (max-width:899px){.lines-page .toolbar>.kana-field{flex-basis:100%}.lines li:not(.notes li,.senses li,.kanji li,.ladder li){padding:16px 14px 6px}.line{font-size:22px}
   /* A short word is touched a little beside it too. */
   .tile::before{content:"";position:absolute;inset:0 -4px}.card-body summary,.less summary{min-height:44px}.line-word{padding:12px}.pages:empty+.card-save{margin-left:0}}

@@ -139,7 +139,9 @@ export default async function lines(box, app) {
         said ? iconButton("translate", t("Show translation"), { class: "ask", "aria-expanded": "false", onclick: e => e.currentTarget.setAttribute("aria-expanded", String(said.classList.toggle("shown"))) })
           : el("p", { class: "soft untranslated" }, t("No translation."))),
       said || "",
-      el("p", { class: "soft meta" }, el("span", {}, [day(s.at), s.seen > 1 && plural(s.seen, "read {n} time", "read {n} times")].filter(Boolean).join(" · ")),
+      el("p", { class: "soft meta" }, el("span", { class: "when" }, el("span", {}, day(s.at)),
+          s.source ? el("span", { class: "from", title: s.source }, s.source) : "",
+          s.seen > 1 ? el("span", {}, plural(s.seen, "read {n} time", "read {n} times")) : ""),
         iconButton("report", t("Report a problem"), { class: "quiet", onclick: () => reportLine(s) }),
         iconButton("remove", t("Remove this line"), { class: "quiet danger", onclick: () => remove("sentences/" + encodeURIComponent(s.id), t("Line removed"), refresh) })));
   };

@@ -258,3 +258,11 @@ test "the open windows that KWin reports" {
     let d = parse_report("screen\tDP-1\t0\t0\t1920\t1080\t1\t1\nopen\t77\tgame\tA Game\nopen\t-1\tx\t")?
     assert d.open.len() == 2 && d.open[0].pid == 77 && d.open[0].title == "A Game" && d.open[1].pid == 0
 }
+
+test "a line says which game or program it came from, never a page or a document" {
+    assert source_of("My bank — Mozilla Firefox", "/usr/lib/firefox/firefox", "firefox", "/usr/lib/firefox/firefox") == "Firefox"
+    assert source_of("page", "C:\\Program Files\\Microsoft\\Edge\\msedge.exe", "", "C:\\x\\msedge.exe") == "Edge"
+    assert source_of("secret.txt - Editor", "/usr/bin/kate", "org.kde.kate", "/usr/bin/kate") == "Kate"
+    assert source_of("Rocket League", "/proton/bin/wine64-preloader", "", "steam 252950|/wine|/games/RocketLeague.exe") == "Rocket League"
+    assert source_of("", "/games/steamapps/common/Okami/okami", "", "steam 1|/games/steamapps/common/Okami/okami") == "Okami"
+}

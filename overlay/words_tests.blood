@@ -16,6 +16,9 @@ priv fn not_shown() -> Vec<str> {
         // X names of keys.
         "XF86", "Prior", "Next", "← →", "Enter", "Esc",
         "{}/Library/Application Support",
+        // Names of programs, as their makers write them, and how one is told.
+        "Firefox", "Chromium", "Chrome", "Edge", "Brave", "Vivaldi", "Zen", "firefox", "chromium", "chrome", "google-chrome", "msedge", "microsoft-edge", "brave",
+        "vivaldi", "zen", "steam ", "java", "/steamapps/common/",
         "reader: no translation: {}",
         "reader: could not delete {}",
         " (deleted)",

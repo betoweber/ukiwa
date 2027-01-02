@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Lines say which game or program they were read in. In a browser only the browser's name is kept.
+
 ## [0.3.1] - 2027-01-02
 
 ### Added
