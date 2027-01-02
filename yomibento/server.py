@@ -246,7 +246,7 @@ class App:
             old = self.store.get("sentence", key)
             if (old and old["at"] >= at) or (removed and removed[1].get("at", 0) >= at):
                 return
-            self.keep_line(key, {"text": text, "translation": _text(row, "translation"), "seen": 1, "at": at})
+            self.keep_line(key, {"text": text, "translation": _text(row, "translation"), "source": _text(row, "source", 200), "seen": 1, "at": at})
         elif row["type"] == "word":
             if not isinstance(row["entry"], int):
                 raise ValueError("entry")
@@ -266,8 +266,13 @@ class App:
                 same.append(s)
             elif lines.holds(theirs, mine):  # a part of what is there already
                 if line["at"] != s["at"]:  # not the same reading, imported again
-                    self.store.update("sentence", s["id"], {"seen": s.get("seen", 1) + line["seen"], "at": max(s["at"], line["at"])})
+                    later = {"source": line["source"]} if line.get("source") and line["at"] >= s["at"] else {}
+                    self.store.update("sentence", s["id"], {"seen": s.get("seen", 1) + line["seen"], "at": max(s["at"], line["at"])} | later)
                 return
+        # Where it was read last, among those that say.
+        named = max((r for r in [line, *same] if r.get("source")), key=lambda r: r["at"], default=None)
+        if named:
+            line["source"] = named["source"]
         for s in same:
             line["seen"] += s.get("seen", 1)
             line["at"] = max(line["at"], s["at"])
@@ -714,7 +719,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(saved)
         if route == ("GET", "sentences"):
             q = query.get("q", "").strip().casefold()
-            lines = [s for s in store.all("sentence") if not q or q in f"{s['text']}\n{s.get('translation', '')}".casefold()]
+            lines = [s for s in store.all("sentence") if not q or q in f"{s['text']}\n{s.get('translation', '')}\n{s.get('source', '')}".casefold()]
             lines.sort(key=lambda s: s["at"], reverse=True)
             return self._json(_page("sentences", lines, query, 100, 1000))
         if route == ("GET", "export"):

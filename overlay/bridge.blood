@@ -140,11 +140,11 @@ priv fn known(facts: yomibento.desktop.Facts) -> Option<str> needs { std.sys.Fs 
 
 /// A program as its person knows it: what it is known by (`yomibento.desktop.Program.id`), its name, and whether a guard
 /// against cheating lies beside it.
-pub struct Known { pub id: str, pub name: str, pub guarded: bool = false }
+pub struct Known { pub id: str, pub name: str, pub guarded: bool = false, pub source: str = "" }
 
 priv fn who(facts: yomibento.desktop.Facts, title: str, class: str) -> Option<Known> needs { std.sys.Fs } {
     let .Some(p) = yomibento.desktop.program_of(facts) else { return .None }
-    .Some(Known { id: p.id.clone(), name: yomibento.desktop.name_of(title, facts.path, class), guarded: p.is_guarded() })
+    .Some(Known { id: p.id.clone(), name: yomibento.desktop.name_of(title, facts.path, class), guarded: p.is_guarded(), source: yomibento.desktop.source_of(title, facts.path, class, p.id) })
 }
 
 priv fn add(mut all: Vec<Known>, found: Option<Known>, kind: Option<yomibento.desktop.Refusal>) {

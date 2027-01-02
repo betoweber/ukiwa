@@ -183,6 +183,36 @@ pub fn name_of(title: str, path: str, class: str) -> str {
     if title.trim().is_empty() || kind_of(file, file, class).is_some() { file } else { title.trim().clone() }
 }
 
+/// What to keep with a line read in a program, for its person to tell where it came from. A window's title is only taken
+/// from a game: that of any other program may name a page or a document.
+pub fn source_of(title: str, path: str, class: str, id: str) -> str {
+    let file = last_part(path).replace(" (deleted)", "")
+    let name = plain_name(file)
+    let kind = kind_of(name, name, class)
+    if kind is .Some(why) && why == .Browser { return browser_name(name) }
+    let game = id.starts_with("steam ") || is_wine(path) || name.starts_with("java") || path.replace("\\", "/").contains("/steamapps/common/")
+    if game && kind.is_none() && !title.trim().is_empty() { return title.trim().clone() }
+    capitalized(name_in(id))
+}
+
+priv fn browser_name(file: str) -> str {
+    if file.starts_with("firefox") { return "Firefox" }
+    if file.starts_with("chromium") { return "Chromium" }
+    if file == "chrome" || file == "google-chrome" { return "Chrome" }
+    if file == "msedge" || file == "microsoft-edge" { return "Edge" }
+    if file.starts_with("brave") { return "Brave" }
+    if file.starts_with("vivaldi") { return "Vivaldi" }
+    if file.starts_with("zen") { return "Zen" }
+    capitalized(file)
+}
+
+/// A file's name as a program's: `discord` is Discord.
+priv fn capitalized(name: str) -> str {
+    let out = std.bytes.of_str(name)
+    if out.len() > 0 && out[0] >= 'a' && out[0] <= 'z' { out[0] = out[0] - 32 }
+    std.text.from_utf8(out) ?? ""
+}
+
 /// Whether the files beside the game say that it is guarded against cheating. Nobody asks the game itself.
 pub fn Program.is_guarded(p: Program) -> bool needs { std.sys.Fs } {
     for folder in p.folders {

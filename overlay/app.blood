@@ -610,7 +610,8 @@ pub fn App.close(mut a: App) needs { Host } {
 priv fn App.log_line(mut a: App, read: Option<Line>) needs { Host } {
     let .Some(line) = read else { return }
     if line.text.is_empty() || a.logged.contains(line.text) { return }
-    if a.add_to_inbox(std.json.encode(LineRecord { at: now_seconds(), text: line.text.clone(), translation: line.translation.clone() })) {
+    let source = if a.over.clone() is .Some(p) && !p.name.starts_with("Ukiwa") { p.source.clone() } else { "" }
+    if a.add_to_inbox(std.json.encode(LineRecord { at: now_seconds(), text: line.text.clone(), translation: line.translation.clone(), source })) {
         a.logged.push(line.text.clone())
     } else { a.view.note = "Could not save: the line was not added to the inbox. Is the disk full?" }
 }
