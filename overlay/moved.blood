@@ -1,0 +1,40 @@
+/// Whether a text was still changing when its picture was taken: some games turn from one to the next every few
+/// seconds, or write it out letter by letter.
+namespace yomibento.overlay
+
+/// How far apart the shade of a pixel has to be to count, and how many in 100 of a square the size of a letter: one
+/// letter more is little of a whole line.
+priv const OTHER: i64 = 40
+priv const ENOUGH: i64 = 8
+
+priv fn shade_at(rgba: [u8], at: u64) -> i64 { (rgba[at].to_i64() * 3 + rgba[at + 1].to_i64() * 6 + rgba[at + 2].to_i64()) / 10 }
+
+/// Whether two pictures of one size differ where the text at `box` (x, y, width, height) is, or would go on: as far
+/// again to its right and a line below, as high as `high`.
+pub fn moved_on(before: [u8], after: [u8], width: u64, height: u64, box: [i64], high: i64) -> bool {
+    if box.len != 4 || before.len != after.len || before.len != width * height * 4 { return false }
+    let left = std.num.max(box[0], 0)
+    let top = std.num.max(box[1], 0)
+    let right = std.num.min(box[0] + box[2] + high * 2, width.to_i64())
+    let bottom = std.num.min(box[1] + box[3] + high, height.to_i64())
+    let side = std.num.max(high, 8)
+    let y = top
+    while y < bottom {
+        let x = left
+        while x < right {
+            let (other, all) = (0i64, 0i64)
+            for py in y..std.num.min(y + side, bottom) {
+                for px in x..std.num.min(x + side, right) {
+                    let at = (py.to_u64() * width + px.to_u64()) * 4
+                    let off = shade_at(before, at) - shade_at(after, at)
+                    if std.num.max(off, -off) > OTHER { other += 1 }
+                    all += 1
+                }
+            }
+            if all * 2 >= side * side && other * 100 >= all * ENOUGH { return true }
+            x += side
+        }
+        y += side
+    }
+    false
+}
