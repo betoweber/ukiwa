@@ -1019,7 +1019,10 @@ priv fn Page.sentence(mut g: Page, v: View, mut fonts: Fonts) needs { Letters } 
                 g.fill(middle - w / 2, g.y + base + g.p(6), w, thick, thick, kind(g.c, word.r#type).0)
                 if v.is_saved(word) { g.saved_mark(x + c.width - g.p(11), g.y + (if c.above.is_empty() && has_above { above - g.p(6) } else { 0 }) - g.p(4)) }
             }
-            if !c.below.is_empty() { g.edged(middle - fonts.width(c.below, small) / 2, g.y + base + std.num.max(g.p(27), g.p(6) + std.num.max(g.p(3), 2) + small.to_i64() + 3), small, g.c.romaji, c.below, edge, force, out) }
+            // Turned, a theme of light letters keeps its yellow under the words, held by a dark edge of its own, on a tile too.
+            let keeps = v.turned() && v.prefs.theme != "milk"
+            let (yellow, round, held) = if keeps { (theme_of(v.prefs.theme).colors.romaji, inks_of(v.prefs.theme, false).edge, 100u32) } else { (g.c.romaji, edge, force) }
+            if !c.below.is_empty() { g.edged(middle - fonts.width(c.below, small) / 2, g.y + base + std.num.max(g.p(27), g.p(6) + std.num.max(g.p(3), 2) + small.to_i64() + 3), small, yellow, c.below, round, held, out) }
             x += c.width
         }
         g.y += height
