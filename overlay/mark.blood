@@ -192,10 +192,27 @@ pub fn Marking.paint(m: Marking, mut fonts: Fonts, scale: f64, colors: Colors, l
             c.ring(g, px(scale, 5.5), thick, colors.mark)
             if m.by_key { c.ring(grown(g, -thick - px(scale, 2.0), -thick - px(scale, 2.0)), px(scale, 3.0), std.num.max(px(scale, 2.0), 1), colors.ink) }
         }
+        if m.by_key && !m.blocks[i].is_empty() { c.seal(mut fonts, scale, colors, lang, grown(m.blocks[i][m.blocks[i].len() - 1], pad, pad)) }
     }
     c.sign(mut fonts, scale, colors, lang, m.told, keys)
     // Out of the way of the mouse and of what is there to be chosen.
     move c
+}
+
+/// What Enter does, under the text that the keys chose, or over it at the foot of the screen.
+priv fn Canvas.seal(mut c: Canvas, mut fonts: Fonts, scale: f64, colors: Colors, lang: str, by: Area) needs { Letters } {
+    let said = say(lang, "read")
+    let size = px(scale, 13.0).to_u64().to_u32()
+    let (key, gap, tall) = ("Enter", px(scale, 8.0), px(scale, 24.0))
+    let wide = fonts.width(key, size) + fonts.width(said, size) + gap * 3
+    let x = std.num.clamp((by.x + by.w).to_i64() - wide, 0, std.num.max(c.width.to_i64() - wide, 0))
+    let under = (by.y + by.h).to_i64() + px(scale, 4.0)
+    let y = if under + tall <= c.height.to_i64() { under } else { by.y.to_i64() - tall - px(scale, 4.0) }
+    c.round(x, y, wide, tall, tall / 2, colors.primary, 255)
+    let line = y + tall / 2 + px(scale, 5.0)
+    c.text(mut fonts, x + gap, line, key, size, colors.on_primary)
+    let after = x + gap * 2 + fonts.width(key, size)
+    c.text(mut fonts, after, line, said, size, colors.on_primary)
 }
 
 /// One line that says what this is and how to leave it: at the top, or at the foot when a text or the box is there.

@@ -52,9 +52,9 @@ RELEASE = "https://github.com/betoweber/yomibento/releases/latest/download/" + P
 APPS = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "applications"
 # Its name was icon.svg until 0.3.0. That one came out wrong in KDE, which may still have it in memory.
 ICON = HERE / "yomibento/web/ukiwa.svg"
-ENTRIES = ["yomibento-study", "yomibento", "yomibento-read", "yomibento-toggle"]
+ENTRIES = ["yomibento-study", "yomibento", "yomibento-read", "yomibento-toggle", "yomibento-mark"]
 KEY, KEY_BEFORE = "Shift+F8", "Ctrl+Alt+J"  # the second until 0.3.0: whoever has it keeps it, and the overlay offers the new one once
-SHORTCUTS = [("toggle", "Ukiwa: capture text or close", KEY)]
+SHORTCUTS = [("toggle", "Ukiwa: capture text or close", KEY), ("mark", "Ukiwa: pick on screen", "Shift+F9")]
 BUNDLED = (HERE / "python").is_dir()
 BUNDLE = "io.github.betoweber.yomibento"
 

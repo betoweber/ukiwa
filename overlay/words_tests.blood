@@ -14,7 +14,7 @@ priv fn not_shown() -> Vec<str> {
         "yomibento: {}",
         "Ukiwa: the text",
         // X names of keys.
-        "XF86", "Prior", "Next", "← →", "Enter", "Esc",
+        "XF86", "Prior", "Next", "← →", "Enter", "Esc",  "Shift+F9",
         // A command.
         "mark",
         "{}/Library/Application Support",

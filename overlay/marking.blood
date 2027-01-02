@@ -226,7 +226,8 @@ pub fn App.marking_event(mut a: App, what: Happening) -> bool needs { Host } {
                 if too_small(box) { a.marking[0].told = .Small } else { a.read_box(box) }
             } else if over is .Some(i) && ready { a.read_chosen(i) }
         }
-        .Typed { key, .. } => {
+        .Typed { mods, key } => {
+            if stroke(mods, key, a.settings.mark_key) == .Shortcut || stroke(mods, key, a.own_key) == .Shortcut { a.close(); return true }
             match key {
                 "Escape" => a.close()
                 "Return" | "KP_Enter" => { if over is .Some(i) && ready { a.read_chosen(i) } }

@@ -119,12 +119,14 @@ pub fn App.load_settings(mut a: App) needs { Host } {
 }
 
 priv fn App.grab_keys(mut a: App) needs { Host } {
-    let text = a.settings.read_key.clone()
+    let text = "${a.settings.read_key} ${a.settings.mark_key}"
     if text == a.key_text { return }
     a.key_text = move text
     a.stage.ungrab()
     a.keys = []
     if a.stage.grab(0, a.settings.read_key) { a.keys.push(0) }
+    // Where somebody else has it, the button on the strip is what there is.
+    if a.settings.mark_key != a.settings.read_key && a.stage.grab(1, a.settings.mark_key) { a.keys.push(1) }
 }
 
 /// What stands on the screen when the program starts. `quiet` when nobody opened it: only what needs an answer.
@@ -923,6 +925,7 @@ pub fn App.press(mut a: App, act: Act) needs { Host } {
         .Redraw => a.draw()
         .Close => a.close()
         .Recapture => a.read(true)
+        .Mark => a.mark_screen()
         .Whole => {
             a.whole = true
             a.read(true)
@@ -1117,7 +1120,7 @@ pub fn App.happened(mut a: App, what: Happening) needs { Host } {
             a.key(mods, key)
         }
         .Outside => a.to_game(false)
-        .Shortcut(_) => { if !told_study(a.data) { a.command("toggle") } }
+        .Shortcut(which) => { if which == 1 { a.command("mark") } else if !told_study(a.data) { a.command("toggle") } }
         .Command(word) => a.command(word)
         .Worker => a.hear()
         .Pressed { button, x, y, .. } => {

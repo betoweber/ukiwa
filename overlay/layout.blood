@@ -502,7 +502,7 @@ priv fn Page.dock(mut g: Page, v: View, mut fonts: Fonts, x: i64, y: i64, text: 
             at = g.counter(v, mut fonts, at, y)
         }
         at = g.tick(at, x, y)
-        let acts: [Act; 4] = [.Recapture, .Study, .Menu, .Close]
+        let acts: [Act; 5] = [.Recapture, .Mark, .Study, .Menu, .Close]
         for act in acts {
             if act == .Close { at = g.tick(at, x, y) }
             let back = g.under(v, act, act == .Menu && v.menu, at, y, size)
@@ -510,6 +510,14 @@ priv fn Page.dock(mut g: Page, v: View, mut fonts: Fonts, x: i64, y: i64, text: 
             match act {
                 // A round arrow, as for doing a thing over.
                 .Recapture => { for s in round_arrow(at + size / 2, top + size / 2 + g.p(1), g.p(8), g.p(4), std.num.max(g.p(2), 2), g.c.ink, back) { g.scene.items.push(s.clone()) } }
+                // Three corners of a box that is being drawn, and the cross of what draws it.
+                .Mark => {
+                    g.drawn(at, top, size, 32, g.c.ink, [(8, 13), (8, 8), (13, 8)])
+                    g.drawn(at, top, size, 32, g.c.ink, [(17, 8), (21, 8), (21, 12)])
+                    g.drawn(at, top, size, 32, g.c.ink, [(8, 17), (8, 21), (12, 21)])
+                    g.drawn(at, top, size, 32, g.c.ink, [(21, 17), (21, 24)])
+                    g.drawn(at, top, size, 32, g.c.ink, [(17, 21), (24, 21)])
+                }
                 .Study => {
                     g.drawn(at, top, size, 32, g.c.ink, [(16, 23), (13, 21), (8, 21), (8, 10), (13, 10), (16, 12), (19, 10), (24, 10), (24, 21), (19, 21), (16, 23)])
                     g.drawn(at, top, size, 32, g.c.ink, [(16, 12), (16, 23)])

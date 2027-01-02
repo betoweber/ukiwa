@@ -115,6 +115,7 @@ pub fn stroke(mods: u32, key: str, own: str) -> Stroke {
 }
 
 pub fn App.key(mut a: App, mods: u32, name: str) needs { Host } {
+    if stroke(mods, name, a.settings.mark_key) == .Shortcut { a.command("mark"); return }
     let what = stroke(mods, name, a.own_key)
     let .Some(b) = a.board else { return }
     let acts = b.acts()

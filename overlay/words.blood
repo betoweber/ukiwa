@@ -177,6 +177,8 @@ priv fn exact(english: str) -> str {
         "Close  閉じる" => "Fechar  閉じる",
         "Menu  メニュー" => "Menu  メニュー",
         "Read again  読み直す" => "Ler de novo  読み直す",
+        "Pick on screen  画面で選ぶ" => "Marcar na tela  画面で選ぶ",
+        "read" => "ler",
         "Listen  読み上げ" => "Ouvir  読み上げ",
         "Copy  コピー" => "Copiar  コピー",
         "Fewer lines  表示を減らす" => "Menos linhas  表示を減らす",
