@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- The strip comes in five sizes, and its background goes down to almost clear.
+- Where the screen shows through, the letters turn dark over a light screen and light over a dark one, with a fine edge.
+
 ## [0.3.1] - 2027-01-02
 
 ### Added
