@@ -77,6 +77,35 @@ pub fn phrase_candidates(tokens: [Tok]) -> Vec<str> {
     out
 }
 
+/// The texts that could be one compound noun the model took apart, such as 浮き輪 or 隠し扉: nouns, or a verb and
+/// its noun, written with two kanji or more. The dictionary has to list one just so.
+pub fn compound_candidates(tokens: [Tok]) -> Vec<str> {
+    let groups = words_of([t.clone() for t in tokens])
+    let out: Vec<str> = []
+    for i in 0..groups.len() {
+        for to in i + 2..std.num.min(i + 5, groups.len() + 1) {
+            let fits = true
+            for k in i..to {
+                let t = groups[k].toks[0]
+                let noun = t.pos == "名詞" && t.sub != "数"
+                // 浮き and 隠し, not 会う or 見る, which only say something about the noun.
+                let stem = t.pos == "動詞" && t.surface != t.lemma && k + 1 < to
+                if groups[k].toks.len() != 1 || !is_japanese(t.surface) || !(noun || stem) { fits = false }
+            }
+            if !fits { continue }
+            let text = ""
+            for k in i..to { text.push(groups[k].toks[0].surface) }
+            let (chars, kanji) = (0u64, 0u64)
+            for c: u32 in text.chars() {
+                chars += 1
+                if c >= 0x4E00 && c <= 0x9FFF { kanji += 1 }
+            }
+            if chars >= 3 && kanji >= 2 { out.push(text.clone()) }
+        }
+    }
+    out
+}
+
 /// Words of a line, longest set phrases first. `phrase` says whether the dictionary has one.
 pub fn group(move tokens: Vec<Tok>, phrase: str -> bool from {}) -> Vec<Group> {
     let groups = words_of(move tokens)
