@@ -96,6 +96,8 @@ pub struct ReadRequest {
     pub top: i64 = 0
     pub wide: i64 = 0
     pub tall: i64 = 0
+    /// The window is a box the person drew, which lines are cut to.
+    pub cut: bool = false
     /// Where the mouse is on the picture, or less than 0.
     pub mouse_x: i64 = -1
     pub mouse_y: i64 = -1

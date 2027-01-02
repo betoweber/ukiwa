@@ -354,7 +354,7 @@ static void blank_bars(uint32_t *p, RECT r) {
         }
 }
 
-int32_t yomibento_shell_capture(const char *monitor, const char *path, uint32_t *width, uint32_t *height, char *why, size_t size) {
+int32_t yomibento_shell_capture(const char *monitor, const char *path, int32_t whole, uint32_t *width, uint32_t *height, char *why, size_t size) {
     look();
     snprintf(why, size, "The screen could not be captured.");
     if (!screen_count) return 0;
@@ -372,7 +372,7 @@ int32_t yomibento_shell_capture(const char *monitor, const char *path, uint32_t 
         if (ok) {
             uint32_t *p = bits;
             for (size_t i = 0, n = (size_t)w * h; i < n; i++) p[i] = 0xFF000000u | (p[i] & 0xFF00) | (p[i] >> 16 & 0xFF) | (p[i] & 0xFF) << 16;
-            blank_bars(bits, r);
+            if (!whole) blank_bars(bits, r);
             HANDLE f = make_file(path);
             DWORD wrote = 0, all = (DWORD)w * h * 4;
             ok = f != INVALID_HANDLE_VALUE && WriteFile(f, bits, all, &wrote, 0) && wrote == all;

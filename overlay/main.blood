@@ -124,7 +124,7 @@ priv fn run() -> u8 needs { Host, std.sys.Stdio } {
     app.load_settings()
     if word.is_empty() {
         // A desktop that asks whether we may see the screen does so now and not in the middle of a game.
-        if (std.os.target() is .Linux) && session == .OtherWayland { let _ = capture("", "${runtime_dir()}/yomibento-0.rgba"); remove_file("${runtime_dir()}/yomibento-0.rgba") }
+        if (std.os.target() is .Linux) && session == .OtherWayland { let _ = capture("", "${runtime_dir()}/yomibento-0.rgba", false); remove_file("${runtime_dir()}/yomibento-0.rgba") }
         if !app.introduce() { app.greet(false) }
     }
     else if word == "background" { app.greet(true) }

@@ -12,6 +12,8 @@ pub struct Request {
     pub top: i64 = 0
     pub wide: i64 = 0
     pub tall: i64 = 0
+    /// The part is a box the person drew: a line that goes on past it is read only as far as the box.
+    pub cut: bool = false
     /// Read only this where it is on the picture: everything else there is left out.
     pub only: str = ""
     /// Where the mouse is on the picture, or less than 0.
@@ -33,6 +35,7 @@ pub fn Request.parse(line: str) -> Request fails { std.json.Bad } {
         top: c.i64_or("top", 0)?,
         wide: c.i64_or("wide", 0)?,
         tall: c.i64_or("tall", 0)?,
+        cut: c.bool_or("cut", false)?,
         only: c.str_or("only", "")?,
         mouse_x: c.i64_or("mouse_x", -1)?,
         mouse_y: c.i64_or("mouse_y", -1)?,
