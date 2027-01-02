@@ -5,7 +5,14 @@ namespace yomibento.overlay
 pub struct Sheet { pub scene: Scene, pub x: i64 = 0, pub y: i64 = 0, pub height: i64, pub scroll: i64 = 0 }
 
 /// `label` tells what a button is called. Nothing on it can be pressed.
-pub struct Board { pub text: Sheet, pub card: Option<Sheet> = .None, pub pop: Option<Sheet> = .None, pub label: Option<Sheet> = .None }
+pub struct Board {
+    pub text: Sheet
+    pub card: Option<Sheet> = .None
+    pub pop: Option<Sheet> = .None
+    pub label: Option<Sheet> = .None
+    /// The colours of the strip itself, which may have turned; the card and what pops up keep the theme's.
+    pub strip: Option<Colors> = .None
+}
 
 /// How far a sheet can scroll.
 pub fn Sheet.over(s: Sheet) -> i64 { std.num.max(s.scene.height - s.height, 0) }
@@ -78,6 +85,8 @@ pub fn Board.hit(b: Board, x: i64, y: i64) -> Option<Act> {
 priv fn Board.ring(b: Board, mut c: Canvas, act: Act, scale: f64, colors: Colors) {
     let .Some(h) = b.place_of(act) else { return }
     let (x, y, w, tall) = (h.x, h.y + h.bare, h.w, h.h - h.bare)
+    let on_card = b.card is .Some(s) && s.found(act).is_some()
+    let colors = if b.pop.is_none() && !on_card { b.strip ?? colors } else { colors }
     let pill = scaled(scale, 36)
     // How far out the ring is, and how round what it is round is.
     let (out, r, moat): (i64, i64, u32) = (4, 13, colors.panel)

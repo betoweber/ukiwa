@@ -262,7 +262,8 @@ pub fn App.draw(mut a: App) needs { Host } {
         open = .Some(Sheet { height: p.height, scene: move p, x: at.x.to_i64(), y: at.y.to_i64() })
     }
     let whole = a.with_name(board(Sheet { scene: move scene, x: a.x.to_i64(), y: a.y.to_i64(), height, scroll }, move picked, move open), up ?? true)
-    let canvas = whole.paint(mut a.fonts, a.scale, a.stage.see_through(), a.view.chosen(), if a.view.picked.is_none() { a.view.colors() } else { theme_of(a.view.prefs.theme).colors })
+    whole.strip = .Some(a.view.colors())
+    let canvas = whole.paint(mut a.fonts, a.scale, a.stage.see_through(), a.view.chosen(), theme_of(a.view.prefs.theme).colors)
     a.board = .Some(move whole)
     // Only where the edge that stays has moved: a strip that grows away from it does not.
     let dy = before + if up ?? true { old } else { 0 } - if up ?? true { a.y + height.to_i32() } else { a.y }
