@@ -1584,3 +1584,14 @@ test "every theme has letters of the other colour that stand out on a bright and
         }
     }
 }
+
+test "turned, every theme keeps letters that stand out on what is behind them and on its tiles" {
+    for t in themes() {
+        let c = colors_for(t.id, true)
+        for ground in [c.panel, c.card] {
+            for text in [c.ink, c.soft, c.romaji, c.particle, c.warn, c.bad] { assert contrast(text, ground) >= 4.45 }
+        }
+        assert contrast(c.on_primary, c.primary) >= 3.8 && contrast(c.line, c.panel) >= 1.4
+        assert colors_for(t.id, false).ink == t.colors.ink
+    }
+}

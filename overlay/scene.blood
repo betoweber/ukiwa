@@ -82,6 +82,24 @@ pub fn inks_of(id: str, flipped: bool) -> Inks {
     }
 }
 
+/// The colours of the strip: the theme's, or with `flipped` those to stand on a screen of the other brightness that
+/// shows through it, each theme with its own. The sheet and its rim stay the theme's (`layout`); `panel` here is what
+/// stands behind the letters.
+pub fn colors_for(id: str, flipped: bool) -> Colors {
+    let theme = theme_of(id)
+    let own = theme.colors
+    if !flipped { return move own }
+    let i = inks_of(id, true)
+    let (primary, on_primary): (u32, u32) = match theme.id { "milk" => (0x6E70FF, 0xFFFFFF), "tako" => (0xB43826, 0xFFFFFF), "matcha" => (0x3D6B1C, 0xFFFFFF), "plain" => (0x2B303A, 0xFFFFFF), _ => (0x4B4DED, 0xFFFFFF) }
+    // What is saved, less common or wrong, as the theme of that brightness shows it.
+    let states = theme_of(if theme.id == "milk" { "grape" } else { "milk" }).colors
+    Colors {
+        panel: i.edge, rim: own.rim, card: faint(i.edge, i.ink, 8), line: faint(i.edge, i.ink, 24), ink: i.ink, soft: i.kana, kana: i.kana,
+        primary, on_primary, romaji: i.romaji, noun: i.noun, verb: i.verb, adjective: i.adjective, other: i.other, particle: i.particle,
+        on_mark: i.edge, good: states.good, warn: states.warn, bad: states.bad, mark: own.mark
+    }
+}
+
 /// The theme of that name, or the usual one.
 pub fn theme_of(id: str) -> Theme {
     let all = themes()

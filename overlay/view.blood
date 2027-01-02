@@ -314,6 +314,11 @@ pub fn View.reach(v: View) -> Vec<(u64, u64)> {
 }
 
 /// How much of a sheet is there, of 255: what the settings say, or all of it over writing.
+/// Whether the strip's letters took the other colour for what shows through it.
+pub fn View.turned(v: View) -> bool { v.solid != .Some(true) && v.tone is .Some(t) && t.flipped }
+
+pub fn View.colors(v: View) -> Colors { colors_for(v.prefs.theme, v.turned()) }
+
 pub fn View.sheet(v: View, card: bool) -> u32 { ground_of(if v.solid == .Some(true) { "100" } else { v.prefs.ground }, card) }
 
 /// What the running text being read takes of each line on the screen; empty for any other text.

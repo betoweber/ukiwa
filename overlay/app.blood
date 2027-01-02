@@ -262,7 +262,7 @@ pub fn App.draw(mut a: App) needs { Host } {
         open = .Some(Sheet { height: p.height, scene: move p, x: at.x.to_i64(), y: at.y.to_i64() })
     }
     let whole = a.with_name(board(Sheet { scene: move scene, x: a.x.to_i64(), y: a.y.to_i64(), height, scroll }, move picked, move open), up ?? true)
-    let canvas = whole.paint(mut a.fonts, a.scale, a.stage.see_through(), a.view.chosen(), theme_of(a.view.prefs.theme).colors)
+    let canvas = whole.paint(mut a.fonts, a.scale, a.stage.see_through(), a.view.chosen(), if a.view.picked.is_none() { a.view.colors() } else { theme_of(a.view.prefs.theme).colors })
     a.board = .Some(move whole)
     // Only where the edge that stays has moved: a strip that grows away from it does not.
     let dy = before + if up ?? true { old } else { 0 } - if up ?? true { a.y + height.to_i32() } else { a.y }
@@ -359,6 +359,9 @@ priv fn App.over_writing(mut a: App, widest: i64, up: bool) -> bool needs { Host
     on_writing(Area { x: (a.centre ?? middle) - wide / 2, y: s.top(tall), w: wide, h: tall }, lines.view_of())
 }
 
+/// A place on the monitor, `whole` across, in a picture of it that is `pixels` across.
+priv fn in_picture(at: i32, whole: i32, pixels: u64) -> i64 { at.to_i64() * pixels.to_i64() / whole.to_i64() }
+
 /// The letters for the place the strip opens at, from the picture taken before it was there.
 priv fn App.seen_through(mut a: App, widest: i64, up: bool) -> Option<Tone> needs { Host } {
     if a.on != a.seen.name || a.picture_width == 0 || a.monitor.w <= 0 || a.monitor.h <= 0 { return .None }
@@ -368,11 +371,10 @@ priv fn App.seen_through(mut a: App, widest: i64, up: bool) -> Option<Tone> need
     let (wide, tall) = (first.width.to_i32(), first.height.to_i32())
     let middle = if a.text_place() is .Some(t) { t.x + t.w / 2 } else { a.monitor.x + a.monitor.w / 2 }
     let (x, y) = ((a.centre ?? middle) - wide / 2 - a.seen.area.x, s.top(tall) - a.seen.area.y)
-    let across = |n: i32| n.to_i64() * a.picture_width.to_i64() / a.seen.area.w.to_i64()
-    let down = |n: i32| n.to_i64() * a.picture_height.to_i64() / a.seen.area.h.to_i64()
     let colors = theme_of(a.view.prefs.theme).colors
     let ground = try { std.num.parse_u64(a.view.prefs.ground)? } catch { _ => 90 }
-    .Some(tone_of(back, across(x), down(y), across(x + wide), down(y + tall), colors.panel, ground, colors.on_mark == 0xFFFFFF))
+    let (pw, ph, w, h) = (a.picture_width, a.picture_height, a.seen.area.w, a.seen.area.h)
+    .Some(tone_of(back, in_picture(x, w, pw), in_picture(y, h, ph), in_picture(x + wide, w, pw), in_picture(y + tall, h, ph), colors.panel, ground, colors.on_mark == 0xFFFFFF))
 }
 
 /// Where all of the running text is that the sentence being read belongs to.
@@ -474,6 +476,8 @@ priv fn App.drop(mut a: App) needs { Host } {
         a.centre = .Some(centre)
         a.spot = .Some(s)
         a.hold = .None
+        // Dragged over another part of the screen.
+        a.view.tone = .None
     }
     a.until = 0
     if a.view.line.is_none() && a.view.phase != .Reading {
