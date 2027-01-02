@@ -1002,15 +1002,22 @@ priv fn Page.sentence(mut g: Page, v: View, mut fonts: Fonts) needs { Letters } 
                 g.scene.hits.push(Hit { x, y: g.y, w: c.width, h: height, act: .Word(c.word), bare: if c.above.is_empty() && has_above { above - g.p(6) } else { 0 } })
             }
             let middle = x + c.width / 2
-            if !c.above.is_empty() { g.text(middle - fonts.width(c.above, small) / 2, g.y + g.p(18), small, g.c.kana, c.above) }
+            // A filled tile is a ground of its own, with the theme's letters. On the sheet they may take the other colour.
+            let bare = !(v.picked is .Some(p) && p == c.word || v.over is .Some(o) && o == c.word)
+            let tone = if v.solid == .Some(true) || !bare { Tone { flipped: false, edge: 0 } } else { v.tone ?? Tone { flipped: false, edge: 0 } }
+            let inks = inks_of(v.prefs.theme, tone.flipped)
+            let out = std.num.max(g.p(1), 1)
+            if !c.above.is_empty() { g.edged(middle - fonts.width(c.above, small) / 2, g.y + g.p(18), small, inks.kana, c.above, inks.edge, tone.edge, out) }
             let w = fonts.width(c.text, jp)
-            g.text(middle - w / 2, g.y + base, jp, g.c.ink, c.text)
+            g.edged(middle - w / 2, g.y + base, jp, inks.ink, c.text, inks.edge, tone.edge, out)
             if c.tile {
                 let thick = std.num.max(g.p(3), 2)
-                g.fill(middle - w / 2, g.y + base + g.p(6), w, thick, thick, kind(g.c, word.r#type).0)
+                if tone.edge > 0 { g.scene.items.push(.Box { x: middle - w / 2, y: g.y + base + g.p(6) + thick, w, h: out, r: 0, color: inks.edge, alpha: tone.edge * 255 / 100 }) }
+                let c2 = if tone.flipped { with_marks(g.c, inks) } else { g.c }
+                g.fill(middle - w / 2, g.y + base + g.p(6), w, thick, thick, kind(c2, word.r#type).0)
                 if v.is_saved(word) { g.saved_mark(x + c.width - g.p(11), g.y + (if c.above.is_empty() && has_above { above - g.p(6) } else { 0 }) - g.p(4)) }
             }
-            if !c.below.is_empty() { g.text(middle - fonts.width(c.below, small) / 2, g.y + base + g.p(27), small, g.c.romaji, c.below) }
+            if !c.below.is_empty() { g.edged(middle - fonts.width(c.below, small) / 2, g.y + base + g.p(27), small, inks.romaji, c.below, inks.edge, tone.edge, out) }
             x += c.width
         }
         g.y += height
@@ -1018,6 +1025,21 @@ priv fn Page.sentence(mut g: Page, v: View, mut fonts: Fonts) needs { Letters } 
         from = end
         rows += 1
     }
+}
+
+priv fn Page.edged(mut g: Page, x: i64, y: i64, size: u32, color: u32, text: str, edge: u32, force: u32, out: i64) {
+    if force > 0 { g.scene.items.push(.Edged { x, y, size, color: edge, force, out, text: text.clone() }) }
+    g.text(x, y, size, color, text)
+}
+
+priv fn with_marks(c: Colors, i: Inks) -> Colors {
+    let next = c.clone()
+    next.noun = i.noun
+    next.verb = i.verb
+    next.adjective = i.adjective
+    next.other = i.other
+    next.particle = i.particle
+    move next
 }
 
 /// A ticked coin on the corner of a saved word.

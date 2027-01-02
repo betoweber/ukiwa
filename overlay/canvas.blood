@@ -278,6 +278,11 @@ pub fn Canvas.stroke(mut c: Canvas, x0: i64, y0: i64, x1: i64, y1: i64, width: i
 
 /// Text with its baseline at `y`.
 pub fn Canvas.text(mut c: Canvas, mut fonts: Fonts, x: i64, y: i64, text: str, size: u32, color: u32) needs { Letters } {
+    c.inked(mut fonts, x, y, text, size, color, 100)
+}
+
+/// The same with `part` of 100 of the ink.
+pub fn Canvas.inked(mut c: Canvas, mut fonts: Fonts, x: i64, y: i64, text: str, size: u32, color: u32, part: u32) needs { Letters } {
     let pen = x
     for ch in text.chars() {
         let key = fonts.load(ch, size)
@@ -286,7 +291,7 @@ pub fn Canvas.text(mut c: Canvas, mut fonts: Fonts, x: i64, y: i64, text: str, s
             let gy = y - g.top.to_i64()
             for row in 0..g.h {
                 for col in 0..g.w {
-                    c.dot(gx + col.to_i64(), gy + row.to_i64(), color, g.alpha[row * g.w + col].to_u32())
+                    c.dot(gx + col.to_i64(), gy + row.to_i64(), color, g.alpha[row * g.w + col].to_u32() * part / 100)
                 }
             }
             pen += g.advance.to_i64()

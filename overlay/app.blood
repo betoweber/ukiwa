@@ -49,6 +49,8 @@ pub struct App {
     pub id: u64 = 0
     pub request: str = ""
     pub image: str = ""
+    /// A small sample of that picture, kept only while the strip is open and lets the screen through.
+    pub backdrop: Option<Backdrop> = .None
     pub waiting: bool = false
     pub retried: bool = false
     pub heard: u64 = 0
@@ -199,8 +201,11 @@ pub fn App.draw(mut a: App) needs { Host } {
         }
         a.spot = .Some(found)
         up = .Some(found.up)
+        // Another place has another screen behind it.
+        a.view.tone = .None
     }
     if reading && known && a.view.solid.is_none() { a.view.solid = .Some(a.over_writing(widest, up ?? true)) }
+    if reading && known && a.view.tone.is_none() { a.view.tone = a.seen_through(widest, up ?? true) }
     let scene = layout(a.view, mut a.fonts, a.scale, widest, up)
     let room = a.monitor.h.to_i64() - margin * 2
     if (reading || a.centre.is_some()) && a.spot is .Some(s) {
@@ -352,6 +357,22 @@ priv fn App.over_writing(mut a: App, widest: i64, up: bool) -> bool needs { Host
     let lines: Vec<Area> = []
     for i in 0..a.view.lines.len() { if i != a.view.block { for r in a.areas(a.view.lines[i]) { lines.push(r) } } }
     on_writing(Area { x: (a.centre ?? middle) - wide / 2, y: s.top(tall), w: wide, h: tall }, lines.view_of())
+}
+
+/// The letters for the place the strip opens at, from the picture taken before it was there.
+priv fn App.seen_through(mut a: App, widest: i64, up: bool) -> Option<Tone> needs { Host } {
+    if a.on != a.seen.name || a.picture_width == 0 || a.monitor.w <= 0 || a.monitor.h <= 0 { return .None }
+    let .Some(s) = a.spot else { return .None }
+    let .Some(back) = a.backdrop else { return .None }
+    let first = layout(a.view, mut a.fonts, a.scale, widest, .Some(up))
+    let (wide, tall) = (first.width.to_i32(), first.height.to_i32())
+    let middle = if a.text_place() is .Some(t) { t.x + t.w / 2 } else { a.monitor.x + a.monitor.w / 2 }
+    let (x, y) = ((a.centre ?? middle) - wide / 2 - a.seen.area.x, s.top(tall) - a.seen.area.y)
+    let across = |n: i32| n.to_i64() * a.picture_width.to_i64() / a.seen.area.w.to_i64()
+    let down = |n: i32| n.to_i64() * a.picture_height.to_i64() / a.seen.area.h.to_i64()
+    let colors = theme_of(a.view.prefs.theme).colors
+    let ground = try { std.num.parse_u64(a.view.prefs.ground)? } catch { _ => 90 }
+    .Some(tone_of(back, across(x), down(y), across(x + wide), down(y + tall), colors.panel, ground, colors.on_mark == 0xFFFFFF))
 }
 
 /// Where all of the running text is that the sentence being read belongs to.
@@ -563,6 +584,7 @@ pub fn App.close(mut a: App) needs { Host } {
     // No picture of the screen stays, also when the worker never took it.
     if !a.image.is_empty() { remove_file(a.image) }
     a.image = ""
+    a.backdrop = .None
     a.was = .None
     if a.view.phase == .Shown {
         let _ = tell_introduction(a.data, "closed")
@@ -650,6 +672,10 @@ priv fn App.read_after(mut a: App, again: bool, was: Option<str>, found: Option<
     }
     a.picture_width = size.0
     a.picture_height = size.1
+    a.backdrop = .None
+    if (try { std.num.parse_u64(a.settings.ground)? } catch { _ => 90 }) < SHEET_ALONE {
+        try { a.backdrop = .Some(backdrop_of(std.sys.Fs.read(a.image)?.view_of(), size.0, size.1)) } catch { std.sys.IoError { .. } => {} }
+    }
     a.view.start()
     a.view.partly = !window.is_empty()
     let part: Vec<i64> = if window.is_empty() { [0, 0, 0, 0] } else { pixels_of(window.view_of(), size.0, size.1) }

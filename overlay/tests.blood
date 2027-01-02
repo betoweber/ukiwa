@@ -1554,3 +1554,33 @@ test "a message and its buttons stand in one row where there is room" {
         }
     }
 }
+
+fn one_colour(color: u32, other: u32, of_ten: u64) -> Backdrop { Backdrop { wide: 10, tall: 10, pixels: [if i % 10 < of_ten { other } else { color } for i in 0..100] } }
+
+test "over a screen that shows through, the letters take the colour that can be read on it" {
+    let grape = theme_of("grape").colors
+    let night = tone_of(one_colour(0x000000, 0, 0), 0, 0, 80, 80, grape.panel, 15, false)
+    assert !night.flipped && night.edge == 90
+    let page = tone_of(one_colour(0xFFFFFF, 0, 0), 0, 0, 80, 80, grape.panel, 15, false)
+    assert page.flipped
+    // The light theme turns the other way.
+    assert tone_of(one_colour(0x000000, 0, 0), 0, 0, 80, 80, theme_of("milk").colors.panel, 15, true).flipped
+    // Half and half needs more of an edge than one colour.
+    assert tone_of(one_colour(0x000000, 0xFFFFFF, 4), 0, 0, 80, 80, grape.panel, 30, false).edge == 90
+    assert tone_of(one_colour(0x000000, 0, 0), 0, 0, 80, 80, grape.panel, 30, false).edge == 82
+    // A sheet that holds the letters by itself changes nothing, and nothing outside the picture is measured.
+    let firm = tone_of(one_colour(0xFFFFFF, 0, 0), 0, 0, 80, 80, grape.panel, 75, false)
+    assert !firm.flipped && firm.edge == 0
+    assert tone_of(one_colour(0xFFFFFF, 0, 0), 900, 900, 990, 990, grape.panel, 15, false).edge == 0
+}
+
+test "every theme has letters of the other colour that stand out on a bright and on a dark screen" {
+    for t in themes() {
+        let light = t.colors.on_mark == 0xFFFFFF
+        for flipped in [false, true] {
+            let i = inks_of(t.id, flipped)
+            let ground: u32 = if flipped != light { 0xFFFFFF } else { 0x000000 }
+            for text in [i.ink, i.kana, i.romaji] { assert contrast(text, ground) >= 4.45 && contrast(text, i.edge) >= 4.45 }
+        }
+    }
+}
