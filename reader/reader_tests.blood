@@ -450,3 +450,16 @@ test "a small mark at the right of a column goes to the left before it is turned
     assert out[((28 * wide + 4) * 4).to_u64()] == 0 && out[((28 * wide + 14) * 4).to_u64()] == 255
     assert out[((10 * wide + 4) * 4).to_u64()] == 0
 }
+
+test "the long stroke is 一 where there is no kana for it to lengthen" {
+    assert with_ones("ー番好きなもう ー度") == "一番好きなもう 一度"
+    assert with_ones("これはーつ、彼ー人") == "これは一つ、彼一人"
+    assert with_ones("コーヒー牛乳とゲームー覧") == "コーヒー牛乳とゲームー覧"
+    assert with_ones("そうだなー。えー本当") == "そうだなー。えー本当"
+}
+
+test "a compound is a noun, or a stem and its noun, written with two kanji" {
+    let line: Vec<Tok> = [tok("浮き", "浮く", "動詞", "自立"), tok("輪", "輪", "名詞", "一般"), tok("を", "を", "助詞", "格助詞"), tok("会う", "会う", "動詞", "自立"), tok("約束", "約束", "名詞", "サ変接続")]
+    let found = compound_candidates(line.view_of())
+    assert found.len() == 1 && found[0] == "浮き輪"
+}

@@ -192,7 +192,11 @@ priv fn ladder_of(rules: jisho.text.Deinflector, surface: str, entry: Entry) -> 
 /// The words of one line.
 pub fn analyze(mut d: Dictionary, model: [u8], text: str) -> Vec<Word> needs { std.sys.Fs } {
     let line = whole(mut d, tokens(model, text.replace("\n", "")))
-    let groups = group_with(mut d, move line)
+    let compounds: Set<str> = Set.new()
+    for text in compound_candidates(line.view_of()) {
+        if d.lists_as(text) { compounds.insert(text.clone()) }
+    }
+    let groups = group_with(mut d, move line, compounds)
     let rules = jisho.text.Deinflector.new()
     let words: Vec<Word> = []
     for g in groups {
@@ -231,6 +235,11 @@ pub fn analyze(mut d: Dictionary, model: [u8], text: str) -> Vec<Word> needs { s
         // A word the tokenizer keeps whole with its っ (まっ……) and no dictionary knows broke off too.
         if note.is_empty() && entries.is_empty() && (surface.ends_with("っ") || surface.ends_with("ッ")) { note = BROKEN_OFF.clone() }
         let base: str = if head.phrase.is_empty() { head.lemma.clone() } else { head.phrase.clone() }
+        // A compound put together from pieces is read as the dictionary says: 睡眠不足 is すいみんぶそく.
+        if compounds.contains(surface) && !entries.is_empty() && entries[0].kanji.contains(surface) && !entries[0].kana.is_empty() {
+            let kana = entries[0].kana[0].clone()
+            sound = Spoken { kana: kana.clone(), latin: romaji(kana) }
+        }
         if potential(head) is .Some(plain) && !entries.is_empty() && !lists(entries[0], base) && lists(entries[0], plain) {
             parts.push(Part { text: head.surface.clone(), note: "potential: “can do”" })
         }
@@ -277,10 +286,13 @@ priv fn whole(mut d: Dictionary, move line: Vec<Tok>) -> Vec<Tok> needs { std.sy
 
 /// `group` asks the dictionary about set phrases through a closure, which cannot hold `mut d`,
 /// so the answers are gathered first.
-priv fn group_with(mut d: Dictionary, move line: Vec<Tok>) -> Vec<Group> needs { std.sys.Fs } {
+priv fn group_with(mut d: Dictionary, move line: Vec<Tok>, compounds: Set<str>) -> Vec<Group> needs { std.sys.Fs } {
     let known: Set<str> = Set.new()
     for text in phrase_candidates(line.view_of()) {
         if d.is_phrase(text) { known.insert(text.clone()) }
+    }
+    for text in compound_candidates(line.view_of()) {
+        if compounds.contains(text) { known.insert(text.clone()) }
     }
     group(move line, { text => known.contains(text) })
 }

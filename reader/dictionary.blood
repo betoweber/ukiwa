@@ -131,6 +131,12 @@ pub fn Dictionary.is_phrase(mut d: Dictionary, text: str) -> bool needs { std.sy
     false
 }
 
+/// Whether the dictionary has an entry written just so, common or not.
+pub fn Dictionary.lists_as(mut d: Dictionary, text: str) -> bool needs { std.sys.Fs } {
+    for e in d.lookup(text, 1, Wanted {}) { if e.kanji.contains(text) { return true } }
+    false
+}
+
 /// Whether `text` is a common noun just as it is written.
 pub fn Dictionary.is_noun(mut d: Dictionary, text: str) -> bool needs { std.sys.Fs } {
     for e in d.lookup(text, 3, Wanted {}) {
