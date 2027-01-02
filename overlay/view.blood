@@ -58,6 +58,8 @@ pub struct View {
     /// Whether the strip lies on other writing, whose letters would mix with its own: then nothing shows through. Found
     /// out once for each picture (`App.draw`), so that it does not change with the strip open.
     pub solid: Option<bool> = .None
+    /// The letters for a sheet that the screen shows through (`tone_of`), where the strip is now.
+    pub tone: Option<Tone> = .None
     /// `parts` and `columns` of `Reply`.
     pub parts: Vec<Vec<Vec<i64>>> = []
     pub columns: Vec<Vec<i64>> = []
@@ -198,6 +200,7 @@ pub fn View.apply(mut v: View, r: Reply) -> bool {
             v.lines = r.lines.clone()
             v.taken = 0
             v.solid = .None
+            v.tone = .None
             v.order = if v.boxes.len() == v.blocks.len() { in_reading_order(down_the_screen(v.boxes.view_of()).view_of(), r.next) } else { [] }
             v.next = if r.next.len() == v.blocks.len() { r.next.clone() } else { [] }
             v.parts = if r.parts.len() == v.blocks.len() { r.parts.clone() } else { [] }
@@ -311,6 +314,11 @@ pub fn View.reach(v: View) -> Vec<(u64, u64)> {
 }
 
 /// How much of a sheet is there, of 255: what the settings say, or all of it over writing.
+/// Whether the strip's letters took the other colour for what shows through it.
+pub fn View.turned(v: View) -> bool { v.solid != .Some(true) && v.tone is .Some(t) && t.flipped }
+
+pub fn View.colors(v: View) -> Colors { colors_for(v.prefs.theme, v.turned()) }
+
 pub fn View.sheet(v: View, card: bool) -> u32 { ground_of(if v.solid == .Some(true) { "100" } else { v.prefs.ground }, card) }
 
 /// What the running text being read takes of each line on the screen; empty for any other text.

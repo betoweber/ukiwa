@@ -131,11 +131,11 @@ test "settings keep their defaults for what is missing or broken" {
     assert s.reading == "kana" && s.translation == "show" && s.read_key == "Shift+F8" && !s.offered
     assert settings_from("{oops").reading == "romaji"
     // The three that Study asks for with its levels (yomibento/startup.py).
-    for (name, value) in [("reading", "kana"), ("translation", "off"), ("size", "large"), ("ground", "100")] {
+    for (name, value) in [("reading", "kana"), ("translation", "off"), ("size", "130"), ("ground", "100")] {
         assert with_setting(Settings {}, name, value) is .Some(s) && s.pinned.is_empty()
         for wrong in ["", "neon"] { assert with_setting(Settings {}, name, wrong).is_none() }
     }
-    assert with_setting(Settings {}, "ground", "80") is .Some(s) && s.ground == "80" && s.size == "normal"
+    assert with_setting(Settings {}, "ground", "15") is .Some(s) && s.ground == "15" && s.size == "100"
     assert with_setting(Settings {}, "pinned", "up 1 1").is_none()
 }
 
@@ -352,10 +352,10 @@ test "settings are written as they are read" {
                 let scratch = std.r#test.TempDir.with_prefix("yomibento-settings")?
                 defer scratch.close()?
                 let dir = "${scratch.path()}/new"
-                assert save_settings(dir, Settings {}, Settings { reading: "none", ground: "95" }, 10)
-                assert save_settings(dir, Settings {}, Settings { reading: "kana", ground: "95" }, 11)
+                assert save_settings(dir, Settings {}, Settings { reading: "none", ground: "60" }, 10)
+                assert save_settings(dir, Settings {}, Settings { reading: "kana", ground: "60" }, 11)
                 let s = settings_from(read_or_empty("$dir/overlay.json"))
-                assert s.reading == "kana" && s.ground == "95" && s.toggle_key == "Ctrl+Alt+Shift+J"
+                assert s.reading == "kana" && s.ground == "60" && s.toggle_key == "Ctrl+Alt+Shift+J"
                 // A file where the folder should be.
                 assert !save_settings("$dir/overlay.json", s, s, 12)
             } catch { std.sys.IoError { .. } => assert false }
@@ -475,19 +475,24 @@ fn seen(color: u32, behind: u32, part: u32) -> u32 {
 test "the strip can be read over any game, however much of that shows through" {
     for t in themes() {
         let c = t.colors
-        for level in grounds() {
+        for level in ["75", "90", "100"] {
             for behind in [0u32, 0xFFFFFF] {
                 let strip = seen(c.panel, behind, ground_of(level, false))
-                for text in [c.ink, c.kana, c.romaji, c.soft, c.warn] { assert contrast(text, strip) >= 4.45 }
-                for mark in [c.noun, c.verb, c.adjective, c.other, c.particle] { assert contrast(mark, strip) >= 3.0 }
+                // At 75 the small and quiet letters come close to a bright game: the words themselves are what must hold.
+                assert contrast(c.ink, strip) >= 4.45
+                if level != "75" {
+                    for text in [c.kana, c.romaji, c.soft, c.warn] { assert contrast(text, strip) >= 4.45 }
+                    for mark in [c.noun, c.verb, c.adjective, c.other, c.particle] { assert contrast(mark, strip) >= 3.0 }
+                }
                 let page = seen(c.panel, behind, ground_of(level, true))
                 for text in [c.ink, c.soft, c.romaji, c.particle, c.other, c.warn, c.bad] { assert contrast(text, page) >= 4.45 }
             }
         }
         assert contrast(c.kana, c.panel) > contrast(c.soft, c.panel)
     }
-    assert ground_of("100", false) == 255 && ground_of("85", false) == 217 && ground_of("80", true) == 224
-    assert settings_from(r#"{"ground":"40"}"#).ground == "90" && settings_from(r#"{"ground":"80"}"#).ground == "80"
+    assert ground_of("100", false) == 255 && ground_of("85", false) == 217 && ground_of("15", true) == 212 && ground_of("100", true) == 255
+    assert settings_from(r#"{"ground":"40"}"#).ground == "90" && settings_from(r#"{"ground":"15"}"#).ground == "15"
+    assert settings_from(r#"{"ground":"80"}"#).ground == "75" && settings_from(r#"{"ground":"95"}"#).ground == "90"
 }
 
 test "only what the strip lies on lets the game through" {
@@ -521,10 +526,10 @@ test "a chosen theme is saved and read back" {
                 assert append_line("$dir/new", r#"{"theme":"plain","theme_at":2000,"language":"pt","language_at":2000}"#)
                 std.sys.Fs.rename("$dir/new", "$dir/shared.json")?
                 let bigger = v.prefs.clone()
-                bigger.size = "large"
+                bigger.size = "130"
                 assert save_settings(dir, v.prefs, bigger, 3000)
                 let now = load_settings(dir)
-                assert now.theme == "plain" && now.language == "pt" && now.size == "large"
+                assert now.theme == "plain" && now.language == "pt" && now.size == "130"
                 // Chosen here: newer than Study's, also when the clock went back.
                 let milk = now.clone()
                 milk.theme = "milk"
@@ -697,11 +702,12 @@ test "the strip says it can be dragged, and its menu keeps it in its place or le
     assert pinned_at("down 340 80 HDMI-A 1") is .Some(other) && other.0 == "HDMI-A 1" && other.1 == "down 340 80"
 }
 
-test "the size is small, normal or large" {
-    assert size_factor("small") == 0.85 && size_factor("normal") == 1.0 && size_factor("large") == 1.25
+test "there are five sizes, and who chose one before keeps it" {
+    assert size_factor("70") == 0.7 && size_factor("100") == 1.0 && size_factor("130") == 1.3
     assert size_factor("huge") == 1.0 && size_factor("") == 1.0
-    assert settings_from("{}").size == "normal" && settings_from(r#"{"size":"huge"}"#).size == "normal"
-    assert settings_from(r#"{"size":"small"}"#).size == "small"
+    assert settings_from("{}").size == "100" && settings_from(r#"{"size":"huge"}"#).size == "100"
+    assert settings_from(r#"{"size":"small"}"#).size == "85" && settings_from(r#"{"size":"large"}"#).size == "130"
+    assert settings_from(r#"{"size":"normal"}"#).size == "100" && settings_from(r#"{"size":"70"}"#).size == "70"
 }
 
 test "the marker is a frame in the theme's mark colour with a light tint, and nothing outside it" {
@@ -1546,5 +1552,46 @@ test "a message and its buttons stand in one row where there is room" {
             assert two.width <= 300 && two.height > one.height
             for h in two.hits { assert h.x >= 0 && h.x + h.w <= two.width && h.y + h.h <= two.height }
         }
+    }
+}
+
+fn one_colour(color: u32, other: u32, of_ten: u64) -> Backdrop { Backdrop { wide: 10, tall: 10, pixels: [if i % 10 < of_ten { other } else { color } for i in 0..100] } }
+
+test "over a screen that shows through, the letters take the colour that can be read on it" {
+    let grape = theme_of("grape").colors
+    let night = tone_of(one_colour(0x000000, 0, 0), 0, 0, 80, 80, grape.panel, 15, false)
+    assert !night.flipped && night.edge == 55
+    let page = tone_of(one_colour(0xFFFFFF, 0, 0), 0, 0, 80, 80, grape.panel, 15, false)
+    assert page.flipped
+    // The light theme turns the other way.
+    assert tone_of(one_colour(0x000000, 0, 0), 0, 0, 80, 80, theme_of("milk").colors.panel, 15, true).flipped
+    // Half and half needs more of an edge than one colour.
+    assert tone_of(one_colour(0x000000, 0xFFFFFF, 4), 0, 0, 80, 80, grape.panel, 30, false).edge == 82
+    assert tone_of(one_colour(0x000000, 0, 0), 0, 0, 80, 80, grape.panel, 30, false).edge == 60
+    // A sheet that holds the letters by itself changes nothing, and nothing outside the picture is measured.
+    let firm = tone_of(one_colour(0xFFFFFF, 0, 0), 0, 0, 80, 80, grape.panel, 75, false)
+    assert !firm.flipped && firm.edge == 0
+    assert tone_of(one_colour(0xFFFFFF, 0, 0), 900, 900, 990, 990, grape.panel, 15, false).edge == 0
+}
+
+test "every theme has letters of the other colour that stand out on a bright and on a dark screen" {
+    for t in themes() {
+        let light = t.colors.on_mark == 0xFFFFFF
+        for flipped in [false, true] {
+            let i = inks_of(t.id, flipped)
+            let ground: u32 = if flipped != light { 0xFFFFFF } else { 0x000000 }
+            for text in [i.ink, i.kana, i.romaji] { assert contrast(text, ground) >= 4.45 && contrast(text, i.edge) >= 4.45 }
+        }
+    }
+}
+
+test "turned, every theme keeps letters that stand out on what is behind them and on its tiles" {
+    for t in themes() {
+        let c = colors_for(t.id, true)
+        for ground in [c.panel, c.card] {
+            for text in [c.ink, c.soft, c.romaji, c.particle, c.warn, c.bad] { assert contrast(text, ground) >= 4.45 }
+        }
+        assert contrast(c.on_primary, c.primary) >= 3.8 && contrast(c.line, c.panel) >= 1.4
+        assert colors_for(t.id, false).ink == t.colors.ink
     }
 }

@@ -6,7 +6,8 @@ pub struct Page { pub scene: Scene, pub scale: f64, pub y: i64, pub pad: i64, pu
 
 pub fn scaled(scale: f64, n: i64) -> i64 { (n.to_f64() * scale + 0.5).to_i64() }
 pub fn Page.p(g: Page, n: i64) -> i64 { scaled(g.scale, n) }
-pub fn Page.size(g: Page, n: i64) -> u32 { g.p(n).to_u64().to_u32() }
+/// The size of letters that are `n` on the usual strip. A small strip does not take them under what can be told apart.
+pub fn Page.size(g: Page, n: i64) -> u32 { std.num.max(g.p(n), if n >= 15 { 12 } else if n >= 13 { 11 } else { 0 }).to_u64().to_u32() }
 /// A text of the program in the chosen language.
 pub fn Page.say(g: Page, english: str) -> str { say(g.lang, english) }
 
@@ -104,7 +105,7 @@ priv fn Page.save_width(g: Page, mut fonts: Fonts) -> i64 needs { Letters } { g.
 /// The width of the number between the counter's arrows, the same whatever it says.
 priv fn counted(v: View, mut fonts: Fonts, scale: f64) -> i64 needs { Letters } {
     let count = v.place().1
-    fonts.width(if v.flows(v.block) && v.count() > 1 { "$count–$count/$count" } else { "$count/$count" }, scaled(scale, 15).to_u64().to_u32()) + scaled(scale, 14)
+    fonts.width(if v.flows(v.block) && v.count() > 1 { "$count–$count/$count" } else { "$count/$count" }, std.num.max(scaled(scale, 15), 12).to_u64().to_u32()) + scaled(scale, 14)
 }
 
 /// A page to measure on, which nobody sees.
@@ -204,7 +205,9 @@ priv fn strip(v: View, c: Colors, mut fonts: Fonts, scale: f64, max_width: i64, 
     let words = natural_width(v, mut fonts, scale)
     if v.flows(v.block) && v.line.is_some() && words > widest - sides - side { words = even_width(v, mut fonts, scale, widest - sides - side) }
     let width = std.num.clamp(std.num.max(words + side, buttons) + sides, std.num.min(scaled(scale, 420), widest), widest)
-    let g = Page { scene: Scene { width, height: 0, fill: c.panel, ground: v.sheet(false), rim: if v.is_idle() { c.line } else { c.rim } }, scale, y: scaled(scale, ROOM_OVER), pad, inner: width - sides, c, lang: v.prefs.language.clone() }
+    // The sheet is the theme's; what stands on it may have turned.
+    let (own, c) = (c, v.colors())
+    let g = Page { scene: Scene { width, height: 0, fill: own.panel, ground: v.sheet(false), rim: if v.is_idle() { own.line } else { own.rim } }, scale, y: scaled(scale, ROOM_OVER), pad, inner: width - sides, c, lang: v.prefs.language.clone() }
     if !up { g.bar(v, mut fonts, false); g.y += g.p(BETWEEN) }
     let from = g.y
     let item = g.scene.items.len()
@@ -266,8 +269,9 @@ priv const BASE: i64 = 36
 priv fn Page.waiting(mut g: Page, v: View, mut fonts: Fonts) needs { Letters } {
     let text = v.text()
     if !text.is_empty() {
-        let above = if v.prefs.reading != "none" { g.p(READING) } else { 0 }
-        let below = if v.prefs.reading == "romaji" { g.p(LETTERS) } else { 0 }
+        let small = g.size(15).to_i64()
+        let above = if v.prefs.reading != "none" { std.num.max(g.p(READING), small + 4) } else { 0 }
+        let below = if v.prefs.reading == "romaji" { std.num.max(g.p(LETTERS), small + 6) } else { 0 }
         let px = g.size(30)
         let first = true
         for row in text.split("\n") {
@@ -833,7 +837,7 @@ priv fn cells(v: View, mut fonts: Fonts, scale: f64) -> Vec<Cell> needs { Letter
     let out: Vec<Cell> = []
     let .Some(line) = v.line else { return move out }
     let jp = scaled(scale, 30).to_u64().to_u32()
-    let small = scaled(scale, 15).to_u64().to_u32()
+    let small = std.num.max(scaled(scale, 15), 12).to_u64().to_u32()
     let opened = true
     let plain_before = false
     let at: u64 = 0
@@ -978,11 +982,11 @@ priv fn Page.sentence(mut g: Page, v: View, mut fonts: Fonts) needs { Letters } 
             tiles = tiles || c.tile
         }
         if rows > 0 { g.y += if tiles || tiles_before { g.p(8) } else { g.p(2) } }
-        let above = if has_above { g.p(READING) } else { 0 }
+        let above = if has_above { std.num.max(g.p(READING), small.to_i64() + 4) } else { 0 }
         // A row of other letters alone has no marks and no tiles to make room for.
         let plain = !tiles && !has_above && !has_below
         let base = above + g.p(if plain { 34 } else { BASE })
-        let height = above + g.p(if plain { 42 } else { WORDS }) + if has_below { g.p(LETTERS) } else { 0 }
+        let height = above + g.p(if plain { 42 } else { WORDS }) + if has_below { std.num.max(g.p(LETTERS), small.to_i64() + 6) } else { 0 }
         x = g.pad
         for i in from..end {
             let c = all[i].clone()
@@ -1001,15 +1005,24 @@ priv fn Page.sentence(mut g: Page, v: View, mut fonts: Fonts) needs { Letters } 
                 g.scene.hits.push(Hit { x, y: g.y, w: c.width, h: height, act: .Word(c.word), bare: if c.above.is_empty() && has_above { above - g.p(6) } else { 0 } })
             }
             let middle = x + c.width / 2
-            if !c.above.is_empty() { g.text(middle - fonts.width(c.above, small) / 2, g.y + g.p(18), small, g.c.kana, c.above) }
+            // A filled tile is a ground of its own. On the sheet, letters that the screen shows through get an edge.
+            let bare = !(v.picked is .Some(p) && p == c.word || v.over is .Some(o) && o == c.word)
+            let force: u32 = if v.solid != .Some(true) && bare && v.tone is .Some(t) { t.edge } else { 0 }
+            let edge = inks_of(v.prefs.theme, v.turned()).edge
+            let out = std.num.max(g.p(1), 1)
+            if !c.above.is_empty() { g.edged(middle - fonts.width(c.above, small) / 2, g.y + above - std.num.max(g.p(2), 2), small, g.c.kana, c.above, edge, force, out) }
             let w = fonts.width(c.text, jp)
-            g.text(middle - w / 2, g.y + base, jp, g.c.ink, c.text)
+            g.edged(middle - w / 2, g.y + base, jp, g.c.ink, c.text, edge, force, out)
             if c.tile {
                 let thick = std.num.max(g.p(3), 2)
+                if force > 0 { g.scene.items.push(.Box { x: middle - w / 2, y: g.y + base + g.p(6) + thick, w, h: out, r: 0, color: edge, alpha: force * 255 / 100 }) }
                 g.fill(middle - w / 2, g.y + base + g.p(6), w, thick, thick, kind(g.c, word.r#type).0)
                 if v.is_saved(word) { g.saved_mark(x + c.width - g.p(11), g.y + (if c.above.is_empty() && has_above { above - g.p(6) } else { 0 }) - g.p(4)) }
             }
-            if !c.below.is_empty() { g.text(middle - fonts.width(c.below, small) / 2, g.y + base + g.p(27), small, g.c.romaji, c.below) }
+            // Turned, a theme of light letters keeps its yellow under the words, held by a dark edge of its own, on a tile too.
+            let keeps = v.turned() && v.prefs.theme != "milk"
+            let (yellow, round, held) = if keeps { (theme_of(v.prefs.theme).colors.romaji, inks_of(v.prefs.theme, false).edge, 100u32) } else { (g.c.romaji, edge, force) }
+            if !c.below.is_empty() { g.edged(middle - fonts.width(c.below, small) / 2, g.y + base + std.num.max(g.p(27), g.p(6) + std.num.max(g.p(3), 2) + small.to_i64() + 3), small, yellow, c.below, round, held, out) }
             x += c.width
         }
         g.y += height
@@ -1017,6 +1030,11 @@ priv fn Page.sentence(mut g: Page, v: View, mut fonts: Fonts) needs { Letters } 
         from = end
         rows += 1
     }
+}
+
+priv fn Page.edged(mut g: Page, x: i64, y: i64, size: u32, color: u32, text: str, edge: u32, force: u32, out: i64) {
+    if force > 0 { g.scene.items.push(.Edged { x, y, size, color: edge, force, out, text: text.clone() }) }
+    g.text(x, y, size, color, text)
 }
 
 /// A ticked coin on the corner of a saved word.

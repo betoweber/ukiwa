@@ -59,6 +59,47 @@ pub fn themes() -> Vec<Theme> {
     ]
 }
 
+/// The colours of what is written straight on the sheet, which the screen may show through, and of the edge round it.
+pub struct Inks {
+    pub ink: u32, pub kana: u32, pub romaji: u32
+    pub noun: u32, pub verb: u32, pub adjective: u32, pub other: u32, pub particle: u32
+    pub edge: u32
+}
+
+/// Those of a theme: its own, or with `flipped` the dark ones of a theme of light letters and the light ones of Milk.
+pub fn inks_of(id: str, flipped: bool) -> Inks {
+    let theme = theme_of(id)
+    let c = theme.colors
+    let own = Inks { ink: c.ink, kana: c.kana, romaji: c.romaji, noun: c.noun, verb: c.verb, adjective: c.adjective, other: c.other, particle: c.particle,
+        edge: match theme.id { "milk" => 0xFFFDF8, "tako" => 0x260A0D, "matcha" => 0x101E14, "plain" => 0x111317, _ => 0x14122E } }
+    if !flipped { return move own }
+    match theme.id {
+        "milk" => Inks { ink: 0xFFFDF9, kana: 0xE5E2F7, romaji: 0xFFD166, noun: 0x8CD3FF, verb: 0xFF8FB1, adjective: 0xC6EC72, other: 0xFFB168, particle: 0xCBADFF, edge: 0x181433 }
+        "tako" => Inks { ink: 0x3A1216, kana: 0x5C282D, romaji: 0x854300, noun: 0x0A5F99, verb: 0xAE1D5A, adjective: 0x44700A, other: 0x9A4800, particle: 0x6A3BB8, edge: 0xFFF7F3 }
+        "matcha" => Inks { ink: 0x1C2E16, kana: 0x334A29, romaji: 0x784B00, noun: 0x07639F, verb: 0xAD1F5C, adjective: 0x486908, other: 0x964800, particle: 0x683AB8, edge: 0xF6FAF0 }
+        "plain" => Inks { ink: 0x17191D, kana: 0x383D47, romaji: 0x6E561C, noun: 0x245885, verb: 0x983553, adjective: 0x486625, other: 0x885220, particle: 0x5B478C, edge: 0xF7F8FA }
+        _ => Inks { ink: 0x231D45, kana: 0x3B3463, romaji: 0x7A4200, noun: 0x07639F, verb: 0xAD1F5C, adjective: 0x44720A, other: 0x9A4A00, particle: 0x6A3BBF, edge: 0xFAF8FF }
+    }
+}
+
+/// The colours of the strip: the theme's, or with `flipped` those to stand on a screen of the other brightness that
+/// shows through it, each theme with its own. The sheet and its rim stay the theme's (`layout`); `panel` here is what
+/// stands behind the letters.
+pub fn colors_for(id: str, flipped: bool) -> Colors {
+    let theme = theme_of(id)
+    let own = theme.colors
+    if !flipped { return move own }
+    let i = inks_of(id, true)
+    let (primary, on_primary): (u32, u32) = match theme.id { "milk" => (0x6E70FF, 0xFFFFFF), "tako" => (0xB43826, 0xFFFFFF), "matcha" => (0x3D6B1C, 0xFFFFFF), "plain" => (0x2B303A, 0xFFFFFF), _ => (0x4B4DED, 0xFFFFFF) }
+    // What is saved, less common or wrong, as the theme of that brightness shows it.
+    let states = theme_of(if theme.id == "milk" { "grape" } else { "milk" }).colors
+    Colors {
+        panel: i.edge, rim: own.rim, card: faint(i.edge, i.ink, 8), line: faint(i.edge, i.ink, 24), ink: i.ink, soft: i.kana, kana: i.kana,
+        primary, on_primary, romaji: i.romaji, noun: i.noun, verb: i.verb, adjective: i.adjective, other: i.other, particle: i.particle,
+        on_mark: i.edge, good: states.good, warn: states.warn, bad: states.bad, mark: own.mark
+    }
+}
+
 /// The theme of that name, or the usual one.
 pub fn theme_of(id: str) -> Theme {
     let all = themes()
@@ -69,6 +110,8 @@ pub fn theme_of(id: str) -> Theme {
 
 pub enum Item {
     Box { x: i64, y: i64, w: i64, h: i64, r: i64, color: u32, alpha: u32 }
+    /// The edge of a text: `force` of 100 of its colour, `out` pixels round it.
+    Edged { x: i64, y: i64, size: u32, color: u32, force: u32, out: i64, text: str }
     Text { x: i64, y: i64, size: u32, color: u32, text: str }
     /// A small sheet over what was drawn before it: `alpha` of its fill, inside a solid rim.
     Glass { x: i64, y: i64, w: i64, h: i64, r: i64, thick: i64, fill: u32, alpha: u32, rim: u32 }
@@ -238,6 +281,12 @@ priv fn Canvas.put(mut c: Canvas, mut fonts: Fonts, item: Item, up: i64, height:
             if at > 0 && at - size.to_i64() < height { c.text(mut fonts, x, at, text, size, color) }
         }
         .Stroke { x0, y0, x1, y1, width, color } => c.stroke(x0, y0 - up, x1, y1 - up, width, color)
+        .Edged { x, y, size, color, force, out, text } => {
+            let at = y - up
+            if at > 0 && at - size.to_i64() < height {
+                c.edge(mut fonts, x, at, text, size, color, force, out)
+            }
+        }
     }
 }
 

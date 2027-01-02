@@ -1,0 +1,78 @@
+/// Whether the letters of a strip that lets the screen through are to be light or dark, and how strong an edge of the
+/// other they need. Found from the picture of the screen taken before the strip was there, once for each place it opens
+/// at, so that nothing flickers and the strip never measures itself.
+namespace yomibento.overlay
+
+/// Every `STEP`th pixel of the picture, each way.
+pub const STEP: u64 = 8
+
+pub struct Backdrop { pub wide: u64, pub tall: u64, pub pixels: Vec<u32> }
+
+pub struct Tone {
+    /// Dark letters for a theme of light ones, or light for the light theme.
+    pub flipped: bool
+    /// Of 100.
+    pub edge: u32
+}
+
+/// From a picture of rows of red, green, blue and one byte more.
+pub fn backdrop_of(rgba: [u8], width: u64, height: u64) -> Backdrop {
+    let (wide, tall) = ((width + STEP - 1) / STEP, (height + STEP - 1) / STEP)
+    let pixels: Vec<u32> = []
+    if rgba.len() >= width * height * 4 {
+        for row in 0..tall {
+            for col in 0..wide {
+                let i = (row * STEP * width + col * STEP) * 4
+                pixels.push(rgba[i].to_u32() << 16 | rgba[i + 1].to_u32() << 8 | rgba[i + 2].to_u32())
+            }
+        }
+    }
+    Backdrop { wide, tall, pixels }
+}
+
+priv fn linear(channel: u32) -> f64 {
+    let c = (channel & 255).to_f64() / 255.0
+    if c <= 0.04045 { c / 12.92 } else { std.f64.pow((c + 0.055) / 1.055, 2.4) }
+}
+
+/// For the part of the picture from `left, top` to `right, bottom`, in its own pixels, under a sheet of `panel` that
+/// is `ground` there of 100. `light` says that the theme's own letters are dark, on a light sheet.
+pub fn tone_of(back: Backdrop, left: i64, top: i64, right: i64, bottom: i64, panel: u32, ground: u64, light: bool) -> Tone {
+    let own = Tone { flipped: false, edge: 0 }
+    // From here up the sheet alone keeps the theme's letters readable.
+    if ground >= SHEET_ALONE { return own }
+    let step = STEP.to_i64()
+    let table = [linear(c.to_u32()) for c in 0..256]
+    let seen: Vec<f64> = []
+    let (from_col, to_col) = (std.num.max(left / step, 0), std.num.min((right + step - 1) / step, back.wide.to_i64()))
+    let (from_row, to_row) = (std.num.max(top / step, 0), std.num.min((bottom + step - 1) / step, back.tall.to_i64()))
+    for row in from_row..std.num.max(to_row, from_row) {
+        for col in from_col..std.num.max(to_col, from_col) {
+            let i = row.to_u64() * back.wide + col.to_u64()
+            if i >= back.pixels.len() { continue }
+            let behind = back.pixels[i]
+            let mix: Vec<u64> = []
+            let shifts: [u32; 3] = [16, 8, 0]
+            for s in shifts { mix.push((((panel >> s & 255).to_u64() * ground + (behind >> s & 255).to_u64() * (100 - ground)) / 100)) }
+            seen.push(0.2126 * table[mix[0]] + 0.7152 * table[mix[1]] + 0.0722 * table[mix[2]])
+        }
+    }
+    if seen.is_empty() { return own }
+    // The middle one: a small bright thing does not sway it.
+    let bins: Vec<u64> = [0 for _ in 0..64]
+    for y in seen { bins[std.num.min((y * 64.0).to_u64(), 63)] += 1 }
+    let passed: u64 = 0
+    let middle = 0.0
+    for b in 0..64 {
+        passed += bins[b]
+        if passed * 2 >= seen.len() { middle = (b.to_f64() + 0.5) / 64.0; break }
+    }
+    let unsure = middle >= 0.16 && middle <= 0.24
+    let dark_letters = if unsure { light } else { middle > 0.24 }
+    // How much of it would swallow the letters that were chosen.
+    let against: u64 = 0
+    for y in seen { if if dark_letters { y < 0.16 } else { y > 0.24 } { against += 1 } }
+    let mixed = unsure || against * 5 >= seen.len()
+    let edge: u32 = if ground >= 60 { if mixed { 65 } else { 45 } } else if ground >= 45 { if mixed { 85 } else { 68 } } else if ground >= 30 { if mixed { 82 } else { 60 } } else if mixed { 85 } else { 55 }
+    Tone { flipped: dark_letters != light, edge }
+}

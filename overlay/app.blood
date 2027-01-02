@@ -49,6 +49,8 @@ pub struct App {
     pub id: u64 = 0
     pub request: str = ""
     pub image: str = ""
+    /// A small sample of that picture, kept only while the strip is open and lets the screen through.
+    pub backdrop: Option<Backdrop> = .None
     pub waiting: bool = false
     pub retried: bool = false
     pub heard: u64 = 0
@@ -199,8 +201,11 @@ pub fn App.draw(mut a: App) needs { Host } {
         }
         a.spot = .Some(found)
         up = .Some(found.up)
+        // Another place has another screen behind it.
+        a.view.tone = .None
     }
     if reading && known && a.view.solid.is_none() { a.view.solid = .Some(a.over_writing(widest, up ?? true)) }
+    if reading && known && a.view.tone.is_none() { a.view.tone = a.seen_through(widest, up ?? true) }
     let scene = layout(a.view, mut a.fonts, a.scale, widest, up)
     let room = a.monitor.h.to_i64() - margin * 2
     if (reading || a.centre.is_some()) && a.spot is .Some(s) {
@@ -257,6 +262,7 @@ pub fn App.draw(mut a: App) needs { Host } {
         open = .Some(Sheet { height: p.height, scene: move p, x: at.x.to_i64(), y: at.y.to_i64() })
     }
     let whole = a.with_name(board(Sheet { scene: move scene, x: a.x.to_i64(), y: a.y.to_i64(), height, scroll }, move picked, move open), up ?? true)
+    whole.strip = .Some(a.view.colors())
     let canvas = whole.paint(mut a.fonts, a.scale, a.stage.see_through(), a.view.chosen(), theme_of(a.view.prefs.theme).colors)
     a.board = .Some(move whole)
     // Only where the edge that stays has moved: a strip that grows away from it does not.
@@ -352,6 +358,24 @@ priv fn App.over_writing(mut a: App, widest: i64, up: bool) -> bool needs { Host
     let lines: Vec<Area> = []
     for i in 0..a.view.lines.len() { if i != a.view.block { for r in a.areas(a.view.lines[i]) { lines.push(r) } } }
     on_writing(Area { x: (a.centre ?? middle) - wide / 2, y: s.top(tall), w: wide, h: tall }, lines.view_of())
+}
+
+/// A place on the monitor, `whole` across, in a picture of it that is `pixels` across.
+priv fn in_picture(at: i32, whole: i32, pixels: u64) -> i64 { at.to_i64() * pixels.to_i64() / whole.to_i64() }
+
+/// The letters for the place the strip opens at, from the picture taken before it was there.
+priv fn App.seen_through(mut a: App, widest: i64, up: bool) -> Option<Tone> needs { Host } {
+    if a.on != a.seen.name || a.picture_width == 0 || a.monitor.w <= 0 || a.monitor.h <= 0 { return .None }
+    let .Some(s) = a.spot else { return .None }
+    let .Some(back) = a.backdrop else { return .None }
+    let first = layout(a.view, mut a.fonts, a.scale, widest, .Some(up))
+    let (wide, tall) = (first.width.to_i32(), first.height.to_i32())
+    let middle = if a.text_place() is .Some(t) { t.x + t.w / 2 } else { a.monitor.x + a.monitor.w / 2 }
+    let (x, y) = ((a.centre ?? middle) - wide / 2 - a.seen.area.x, s.top(tall) - a.seen.area.y)
+    let colors = theme_of(a.view.prefs.theme).colors
+    let ground = try { std.num.parse_u64(a.view.prefs.ground)? } catch { _ => 90 }
+    let (pw, ph, w, h) = (a.picture_width, a.picture_height, a.seen.area.w, a.seen.area.h)
+    .Some(tone_of(back, in_picture(x, w, pw), in_picture(y, h, ph), in_picture(x + wide, w, pw), in_picture(y + tall, h, ph), colors.panel, ground, colors.on_mark == 0xFFFFFF))
 }
 
 /// Where all of the running text is that the sentence being read belongs to.
@@ -453,6 +477,8 @@ priv fn App.drop(mut a: App) needs { Host } {
         a.centre = .Some(centre)
         a.spot = .Some(s)
         a.hold = .None
+        // Dragged over another part of the screen.
+        a.view.tone = .None
     }
     a.until = 0
     if a.view.line.is_none() && a.view.phase != .Reading {
@@ -563,6 +589,7 @@ pub fn App.close(mut a: App) needs { Host } {
     // No picture of the screen stays, also when the worker never took it.
     if !a.image.is_empty() { remove_file(a.image) }
     a.image = ""
+    a.backdrop = .None
     a.was = .None
     if a.view.phase == .Shown {
         let _ = tell_introduction(a.data, "closed")
@@ -651,6 +678,9 @@ priv fn App.read_after(mut a: App, again: bool, was: Option<str>, found: Option<
     }
     a.picture_width = size.0
     a.picture_height = size.1
+    a.backdrop = .None
+    // Also under a firm sheet: it may be made clearer while the strip is open.
+    try { a.backdrop = .Some(backdrop_of(std.sys.Fs.read(a.image)?.view_of(), size.0, size.1)) } catch { std.sys.IoError { .. } => {} }
     a.view.start()
     a.view.partly = !window.is_empty()
     let part: Vec<i64> = if window.is_empty() { [0, 0, 0, 0] } else { pixels_of(window.view_of(), size.0, size.1) }
@@ -807,6 +837,7 @@ priv fn App.follow(mut a: App, before: Settings) needs { Host } {
         a.put_back()
     }
     if before.theme != a.settings.theme || before.size != a.settings.size { a.marked = .None }
+    if before.ground != a.settings.ground || before.theme != a.settings.theme { a.view.tone = .None }
 }
 
 priv fn App.click(mut a: App, x: i64, y: i64) needs { Host } {

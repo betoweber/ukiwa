@@ -6,9 +6,10 @@ const TRANSLATIONS = [["show", msg("Shown")], ["tap", msg("When asked")], ["off"
 // What each level in Study sets in the strip, and the names of those for who chose another one before.
 const READS = { beginner: "romaji", intermediate: "kana", advanced: "none" };
 const READINGS = { romaji: msg("Kana and romaji"), kana: msg("Kana"), none: msg("None") };
-const SIZES = ["small", "normal", "large"], SIZE_NAMES = { small: msg("Small"), normal: msg("Normal"), large: msg("Large") };
-const SCALES = { small: .85, normal: 1, large: 1.25 };
-const GROUNDS = ["100", "95", "90", "85", "80"];
+const SIZES = ["70", "85", "100", "115", "130"];
+const GROUNDS = ["100", "90", "75", "60", "45", "30", "15"];
+// What lies behind the small strip, to see how its letters take to it (overlay/tone.blood).
+const BEHIND = [["dark", msg("Dark screen")], ["mixed", msg("Mixed screen")], ["light", msg("Light screen")]];
 const GROUPS = [["chosen", "設定済み", msg("With a choice")], ["open", "起動中", msg("Open now")], ["late", "最近", msg("Used lately")]];
 const WORDS = [["勇者", "ゆうしゃ", "noun"], ["よ", "", "particle"], ["この", "", "other"], ["村", "むら", "noun"], ["を", "", "particle"]];
 
@@ -85,10 +86,27 @@ export function overlaySettings(facts, level) {
   // Both bars change the same small strip over a small game.
   function look() {
     const strip = el("div", { class: "sample-strip", lang: "ja" }, WORDS.map(([word, kana, kind]) => el("span", { class: kind }, el("small", {}, kana), word)));
+    let behind = "mixed", ground = Number(facts.ground);
+    const sample = el("div", { class: "sample" });
+    // The same choice the overlay makes from the screen: under 75 the letters are dark over light, and get an edge.
+    const tone = () => {
+      const milk = document.documentElement.dataset.look === "milk", dark = behind === "light" || behind === "mixed" && milk;
+      sample.dataset.behind = behind;
+      strip.dataset.flipped = ground < 75 && dark !== milk;
+      strip.classList.toggle("edged", ground < 75);
+      for (const dot of sample.querySelectorAll("button")) dot.setAttribute("aria-pressed", String(dot.value === behind));
+    };
+    strip.setAttribute("aria-hidden", "true");
+    sample.append(strip, el("div", { class: "behind" }, BEHIND.map(([id, name]) =>
+      el("button", { type: "button", value: id, "aria-label": t(name), title: t(name), onclick: () => { behind = id; tone(); } }))));
+    tone();
+    // Another theme turns the letters the other way.
+    const watch = new MutationObserver(() => sample.isConnected ? tone() : watch.disconnect());
+    watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-look"] });
     return el("div", { class: "strip-look" },
-      row("大きさ", t("Size"), slider(t("Size"), "size", SIZES, facts.size, v => t(SIZE_NAMES[v]), "あ", v => strip.style.setProperty("--scale", SCALES[v]), v => change("size", v))),
-      row("背景", t("Background"), slider(t("Background"), "ground", GROUNDS, facts.ground, v => v + " %", "", v => strip.style.setProperty("--ground", v + "%"), v => change("ground", v))),
-      el("div", { class: "sample", "aria-hidden": "true" }, strip));
+      row("大きさ", t("Size"), slider(t("Size"), "size", SIZES, facts.size, v => v + " %", "あ", v => strip.style.setProperty("--scale", v / 100), v => change("size", v))),
+      row("背景", t("Background"), slider(t("Background"), "ground", GROUNDS, facts.ground, v => v + " %", "", v => { ground = Number(v); strip.style.setProperty("--ground", v + "%"); tone(); }, v => change("ground", v))),
+      sample);
   }
 
   function readings() {
