@@ -145,6 +145,13 @@ pub struct Scene {
     pub bar_hits: Vec<Hit> = []
     /// Whether the bar keeps its distance from the bottom, not from the top.
     pub low: bool = false
+    /// How much of the height on the bar's side is not the sheet's: the bar stands there by itself, and how many of its
+    /// items are the buttons, which go while nobody wants them.
+    pub under: i64 = 0
+    pub docked: u64 = 0
+    pub hidden: bool = false
+    /// The colour of the three dots that stand for them then.
+    pub dots: u32 = 0
     /// Where the words start: what scrolls begins there, and not at a translation over them.
     pub words: i64 = 0
     /// Where the buttons for more or fewer lines and for another text are, or -1: while they are pressed again and again
@@ -162,7 +169,7 @@ priv fn Scene.cut(s: Scene, height: i64) -> (i64, bool) {
 pub fn Scene.hit(s: Scene, x: i64, y: i64, scroll: i64, height: i64) -> Option<Act> {
     let (over, pinned) = s.cut(height)
     let below = if s.low { y + over } else { y }
-    for h in s.bar_hits { if x >= h.x && below >= h.y && x < h.x + h.w && below < h.y + h.h { return .Some(h.act) } }
+    for h in s.bar_hits { if s.hidden && h.act != .Translate { continue }; if x >= h.x && below >= h.y && x < h.x + h.w && below < h.y + h.h { return .Some(h.act) } }
     for h in s.fixed_hits { if x >= h.x && y >= h.y && x < h.x + h.w && y < h.y + h.h { return .Some(h.act) } }
     for i in 0..s.hits.len() {
         let h = s.hits[i]
@@ -221,7 +228,9 @@ pub fn Scene.paint(s: Scene, mut fonts: Fonts, height: i64, scroll: i64, radius:
     // The measure of the rim and the scroll mark, which are finer than the corners are round.
     let fine = radius * 3 / 4
     let rim = std.num.max(fine / 9, 1)
-    c.sheet(0, height, radius, rim, s.fill, s.rim, alpha)
+    let top = if s.low { 0 } else { s.under }
+    let tall_sheet = height - s.under
+    c.sheet(top, tall_sheet, radius, rim, s.fill, s.rim, alpha)
     let (over, pinned) = s.cut(height)
     for i in 0..s.items.len() {
         if !pinned { c.put(mut fonts, s.items[i], scroll, height) }
@@ -242,7 +251,15 @@ pub fn Scene.paint(s: Scene, mut fonts: Fonts, height: i64, scroll: i64, radius:
     }
     if pinned { c.more(s, scroll, over, fine, rim) }
     for item in s.fixed { c.put(mut fonts, item, 0, height) }
-    for item in s.bar { c.put(mut fonts, item, if s.low { over } else { 0 }, height) }
+    for i in 0..s.bar.len() {
+        if s.hidden && i < s.docked { continue }
+        c.put(mut fonts, s.bar[i], if s.low { over } else { 0 }, height)
+    }
+    if s.hidden && s.under > 0 {
+        let (d, step) = (std.num.max(fine / 5, 3), std.num.max(fine / 2, 7))
+        let y = top + tall_sheet - d * 2 - rim
+        for k in 0..3 { c.round(s.width / 2 - d / 2 + (k.to_i64() - 1) * step, y, d, d, d, s.dots, 255) }
+    }
     if !through { c.solid() }
     move c
 }

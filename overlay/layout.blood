@@ -2,7 +2,7 @@
 namespace yomibento.overlay
 
 /// Where the next thing goes, at the monitor's scale.
-pub struct Page { pub scene: Scene, pub scale: f64, pub y: i64, pub pad: i64, pub inner: i64, pub c: Colors, pub lang: str }
+pub struct Page { pub scene: Scene, pub scale: f64, pub y: i64, pub pad: i64, pub inner: i64, pub c: Colors, pub lang: str, pub outside: bool = false }
 
 pub fn scaled(scale: f64, n: i64) -> i64 { (n.to_f64() * scale + 0.5).to_i64() }
 pub fn Page.p(g: Page, n: i64) -> i64 { scaled(g.scale, n) }
@@ -127,6 +127,8 @@ priv const DOCK: i64 = 36
 priv const ROOM_OVER: i64 = 16
 priv const ROOM_UNDER: i64 = 12
 priv const BETWEEN: i64 = 8
+/// Between the sheet and the buttons that stand outside it.
+priv const GAP: i64 = 6
 
 /// `max_width` is what the monitor allows. `up` is how the strip is anchored: by its bottom (true),
 /// by its top, or not yet, while the game's text is unknown.
@@ -179,7 +181,7 @@ priv fn notice(v: View, c: Colors, mut fonts: Fonts, scale: f64, max_width: i64)
         g.rounds(v, g.pad, g.y, all)
         g.y += g.p(BUTTON)
     }
-    g.grip()
+    g.grip(0)
     g.scene.height = g.y + pad
     move g.scene
 }
@@ -208,7 +210,18 @@ priv fn strip(v: View, c: Colors, mut fonts: Fonts, scale: f64, max_width: i64, 
     // The sheet is the theme's; what stands on it may have turned.
     let (own, c) = (c, v.colors())
     let g = Page { scene: Scene { width, height: 0, fill: own.panel, ground: v.sheet(false), rim: if v.is_idle() { own.line } else { own.rim } }, scale, y: scaled(scale, ROOM_OVER), pad, inner: width - sides, c, lang: v.prefs.language.clone() }
-    if !up { g.bar(v, mut fonts, false); g.y += g.p(BETWEEN) }
+    // The buttons stand outside the sheet, on the side that stays put. With only keys they are part of it.
+    let outside = v.hands != .Keys
+    let edge: i64 = 0
+    if !up && outside {
+        g.y = 0
+        g.outside = true
+        g.bar(v, mut fonts, false)
+        g.outside = false
+        g.y += g.p(GAP)
+        edge = g.y
+        g.y += g.p(ROOM_OVER)
+    } else if !up { g.bar(v, mut fonts, false); g.y += g.p(BETWEEN) }
     let from = g.y
     let item = g.scene.items.len()
     let hit = g.scene.hits.len()
@@ -222,11 +235,22 @@ priv fn strip(v: View, c: Colors, mut fonts: Fonts, scale: f64, max_width: i64, 
     let turn = if up { g.y - middle } else { g.scene.words + middle }
     if !up { g.beyond(v, mut fonts, false) }
     g.scene.part = Scrolled { from, to: g.y, item, items: g.scene.items.len() - item, hit, hits: g.scene.hits.len() - hit }
-    if up { g.y += g.p(BETWEEN); g.bar(v, mut fonts, true) }
+    let bottom: i64 = 0
+    if up && outside {
+        g.y += g.p(ROOM_UNDER)
+        bottom = g.y
+        g.y += g.p(GAP)
+        g.outside = true
+        g.bar(v, mut fonts, true)
+        g.outside = false
+    } else if up { g.y += g.p(BETWEEN); g.bar(v, mut fonts, true) }
     if side > 0 { g.turn(v, mut fonts, width - g.p(16 + TURN), turn - g.p(TURN_HIGH) / 2) }
-    if v.hands == .Free || v.hands == .Strip { g.grip() }
+    if v.hands == .Free || v.hands == .Strip { g.grip(edge) }
     // The ring of the keyboard needs more room in the round corner.
-    g.scene.height = g.y + g.p(ROOM_UNDER + if v.hands == .Keys && !up { 4 } else { 0 })
+    g.scene.height = g.y + if up && outside { 0 } else { g.p(ROOM_UNDER + if v.hands == .Keys && !up { 4 } else { 0 }) }
+    g.scene.under = if !outside { 0 } else if up { g.scene.height - bottom } else { edge }
+    g.scene.hidden = outside && v.bar_hidden && !v.is_idle() && !v.menu && !v.others
+    g.scene.dots = faint(own.panel, own.soft, 60)
     move g.scene
 }
 
@@ -250,10 +274,10 @@ priv fn Page.beyond(mut g: Page, v: View, mut fonts: Fonts, up: bool) needs { Le
 }
 
 /// A short bar at the sheet's top edge: a sign that the strip can be dragged, by this or any other part.
-pub fn Page.grip(mut g: Page) {
+pub fn Page.grip(mut g: Page, top: i64) {
     let w = g.p(32)
     let h = std.num.max(g.p(3), 2)
-    g.scene.fixed.push(.Box { x: (g.scene.width - w) / 2, y: g.p(6), w, h, r: h, color: faint(g.c.panel, g.c.soft, 50), alpha: 255 })
+    g.scene.fixed.push(.Box { x: (g.scene.width - w) / 2, y: top + g.p(6), w, h, r: h, color: faint(g.c.panel, g.c.soft, 50), alpha: 255 })
 }
 
 /// How a row of words is divided: the reading over them, the words with their mark, the letters under them. Above the
@@ -373,6 +397,7 @@ priv fn Page.bar(mut g: Page, v: View, mut fonts: Fonts, up: bool) needs { Lette
     }
     g.y += g.p(DOCK)
     if keys > 0 && up { g.y += g.p(6); let _ = g.hints(mut fonts, (g.scene.width - keys) / 2, g.inner); g.y += g.p(HINTS) }
+    g.scene.docked = g.scene.items.len()
     g.scene.bar = std.mem.take(mut g.scene.items)
     g.scene.bar_hits = std.mem.take(mut g.scene.hits)
     g.scene.low = up
@@ -538,8 +563,10 @@ priv fn Page.dock(mut g: Page, v: View, mut fonts: Fonts, x: i64, y: i64, text: 
     let wide = at - g.p(2) + g.p(4) - x
     let h = g.p(DOCK)
     let thin = std.num.max(g.p(1), 1)
-    g.scene.items[sheet] = .Box { x, y, w: wide, h, r: h / 2, color: g.c.line, alpha: 255 }
-    g.scene.items[sheet + 1] = .Box { x: x + thin, y: y + thin, w: wide - thin * 2, h: h - thin * 2, r: h / 2 - thin, color: g.c.card, alpha: 255 }
+    // Outside the sheet the pill is a small sheet of its own.
+    let (rim, fill) = if g.outside { (g.scene.rim, g.scene.fill) } else { (g.c.line, g.c.card) }
+    g.scene.items[sheet] = .Box { x, y, w: wide, h, r: h / 2, color: rim, alpha: 255 }
+    g.scene.items[sheet + 1] = .Box { x: x + thin, y: y + thin, w: wide - thin * 2, h: h - thin * 2, r: h / 2 - thin, color: fill, alpha: 255 }
     wide
 }
 

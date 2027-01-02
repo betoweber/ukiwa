@@ -58,6 +58,11 @@ pub struct App {
     pub rechecked: bool = false
     /// While a text is being chosen on the screen (marking.blood).
     pub marking: Vec<Marking> = []
+    /// Of the strip's buttons (bar.blood): whether the mouse is on the strip, since when it has left, or 0, and until when
+    /// they are shown without anybody asking.
+    pub under_mouse: bool = false
+    pub left_at: u64 = 0
+    pub bar_until: u64 = 0
     pub heard: u64 = 0
     /// What the strip said when the shortcut was pressed again, until the screen is known to say something
     /// else: the same text closes it. Nothing is shown meanwhile, unless it takes long.
@@ -183,6 +188,7 @@ pub fn App.draw(mut a: App) needs { Host } {
     if !a.marking.is_empty() { a.marking[0].stale = true; return }
     // Nobody waits behind an error message.
     if a.view.phase == .Failed { a.game.resume() }
+    a.view.bar_hidden = a.bar_away()
     let was_shown = a.stage.is_shown()
     let before = a.y
     let old = if a.board is .Some(b) { b.text.height.to_i32() } else { 0 }
@@ -612,6 +618,9 @@ pub fn App.close(mut a: App) needs { Host } {
         let _ = tell_introduction(a.data, "closed")
     }
     a.until = 0
+    a.under_mouse = false
+    a.left_at = 0
+    a.bar_until = 0
     a.hide()
     let (voice, translates) = (a.view.voice, a.view.translates)
     let old = std.mem.replace(mut a.view, View.new())
@@ -795,6 +804,7 @@ pub fn App.hear(mut a: App) needs { Host } {
         if a.view.phase != before {
             if a.view.phase == .Shown {
                 let _ = tell_introduction(a.data, "line")
+                a.bar_introduced()
                 a.look = a.view.hands == .Free
             }
             if a.view.phase == .Failed { let _ = tell_introduction(a.data, "nothing") }
@@ -1151,12 +1161,18 @@ pub fn App.happened(mut a: App, what: Happening) needs { Host } {
             a.mouse = .Some((across, down))
             if a.grip.is_some() { a.drag(across, down) }
             else if a.board is .Some(b) {
+                a.bar_mouse(b.on_text(x, y))
+                // Drawn anew, it has its buttons.
+                let .Some(b) = a.board else { return }
                 let under = b.hit(x, y)
                 a.stage.pointing(under.is_some())
                 a.hover(under)
             }
         }
-        .Left => { if !a.view.by_key && a.grip.is_none() { a.hover(.None) } }
+        .Left => {
+            a.bar_mouse(false)
+            if !a.view.by_key && a.grip.is_none() { a.hover(.None) }
+        }
     }
 }
 
@@ -1202,6 +1218,7 @@ pub fn App.patience(a: App) -> i32 needs { Host } {
         return if now >= a.named_at { 1 } else { ((a.named_at - now) / 1_000_000 + 1).to_i64().to_i32() }
     }
     if a.look || a.stage.is_leaving() || a.stage.is_turning() { return 16 }
+    if a.left_at != 0 || a.bar_until != 0 { return 50 }
     if a.was.is_some() && !a.stage.is_shown() { return 200 }
     if a.until == 0 && !a.waiting && !a.game.frozen() { return -1 }
     1000
@@ -1285,6 +1302,7 @@ pub fn App.tick(mut a: App) needs { Host } {
         if a.stage.turned_away() { a.close() }
         else if !a.marking.is_empty() && a.marking[0].stale && now >= a.marking[0].painted + MARK_FRAME { a.paint_marking() }
     }
+    a.bar_tick(now)
     a.mind()
     if a.said_at != 0 && a.anim_start == 0 { a.step_waves(now) }
     if a.copied_at != 0 && a.anim_start == 0 { a.step_tick(now) }

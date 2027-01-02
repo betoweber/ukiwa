@@ -54,6 +54,11 @@ priv fn moved(move sheet: Option<Sheet>, left: i64, top: i64) -> Option<Sheet> {
     .Some(move s)
 }
 
+/// Whether the point is on the strip or on what opened over it.
+pub fn Board.on_text(b: Board, x: i64, y: i64) -> bool {
+    b.text.holds(x, y) || b.card is .Some(c) && c.holds(x, y) || b.pop is .Some(p) && p.holds(x, y)
+}
+
 /// Whether the point is on the card and not on the text.
 pub fn Board.on_card(b: Board, x: i64, y: i64) -> bool { b.card is .Some(c) && c.holds(x, y) }
 
