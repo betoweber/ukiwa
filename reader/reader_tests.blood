@@ -428,3 +428,25 @@ test "the box of a game is no running text" {
     let found = blocks_at(move box, .Some((500, 870)))
     assert found.len() == 1 && found[0].lines.len() == 3 && found[0].next.is_none()
 }
+
+test "the last column of a speech stays with it when it holds a letter or two" {
+    let found = blocks([
+        Seen { text: "そんなことを", at: Rect { left: 660, top: 200, right: 700, bottom: 400 } },
+        Seen { text: "言われても困る", at: Rect { left: 616, top: 200, right: 656, bottom: 430 } },
+        Seen { text: "よ。", at: Rect { left: 572, top: 200, right: 612, bottom: 244 } },
+    ])
+    assert found.len() == 1 && found[0].text == "そんなことを\n言われても困る\nよ。"
+}
+
+test "a small mark at the right of a column goes to the left before it is turned" {
+    let (wide, tall) = (20i64, 40i64)
+    let rgba: Vec<u8> = Vec.filled((wide * tall * 4).to_u64(), 255)
+    // A letter across the column, and under it a mark at the right.
+    for (left, top, right, bottom) in [(2i64, 4i64, 18i64, 20i64), (13i64, 26i64, 17i64, 30i64)] {
+        for y in top..bottom { for x in left..right { for k in 0..3i64 { rgba[((y * wide + x) * 4 + k).to_u64()] = 0 } } }
+    }
+    let box = Rect { left: 0, top: 0, right: wide, bottom: tall }
+    let .Some(out) = lying(rgba.view_of(), wide, box) else { assert false; return }
+    assert out[((28 * wide + 4) * 4).to_u64()] == 0 && out[((28 * wide + 14) * 4).to_u64()] == 255
+    assert out[((10 * wide + 4) * 4).to_u64()] == 0
+}

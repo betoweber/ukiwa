@@ -257,6 +257,13 @@ pub fn as_written(text: str) -> str {
 
 /// What one of the two recognizers makes of the box, as `decode` answers.
 priv fn Engine.reading(e: Engine, rgba: [u8], page: Page, box: Rect, turned: bool, drawn: i64, comic: bool) -> (str, f32, f32) needs { Ocr } fails { Fault } {
+    if !turned { return e.labelled(rgba, page, box, false, drawn, comic)? }
+    let .Some(column) = lying(rgba, page.width.to_i64(), box) else { return e.labelled(rgba, page, box, true, drawn, comic)? }
+    let (wide, tall) = (box.right - box.left, box.bottom - box.top)
+    e.labelled(column.view_of(), Page { width: wide.to_u64(), height: tall.to_u64() }, Rect { left: 0, top: 0, right: wide, bottom: tall }, true, drawn, comic)?
+}
+
+priv fn Engine.labelled(e: Engine, rgba: [u8], page: Page, box: Rect, turned: bool, drawn: i64, comic: bool) -> (str, f32, f32) needs { Ocr } fails { Fault } {
     let padded = std.num.max(drawn, NARROWEST)
     let labels: Vec<i64> = Vec.filled(padded.to_u64(), 0)
     let sure: Vec<f32> = Vec.filled(padded.to_u64(), 0.0)
@@ -266,6 +273,62 @@ priv fn Engine.reading(e: Engine, rgba: [u8], page: Page, box: Rect, turned: boo
     if steps < 0 { fail reason(why) }
     let characters = if comic { e.comic.view_of() } else { e.characters.view_of() }
     decode(characters, labels.view_of()[0..steps.to_u64()], sure.view_of()[0..steps.to_u64()])
+}
+
+priv fn shade(rgba: [u8], at: i64) -> i64 {
+    let i = (at * 4).to_u64()
+    (rgba[i].to_i64() * 3 + rgba[i + 1].to_i64() * 6 + rgba[i + 2].to_i64()) / 10
+}
+
+/// A column as it is best turned: a picture of the box alone, with the small marks that stand at the right, as 。 and
+/// 、 do in a column, moved to the left. Turned, they are then at the foot of the line, where a line has them.
+/// `.None` when there is none to move.
+pub fn lying(rgba: [u8], width: i64, box: Rect) -> Option<Vec<u8>> {
+    let (wide, tall) = (box.right - box.left, box.bottom - box.top)
+    let out: Vec<u8> = Vec.filled((wide * tall * 4).to_u64(), 0)
+    for y in 0..tall {
+        for x in 0..wide * 4 { out[(y * wide * 4 + x).to_u64()] = rgba[(((box.top + y) * width + box.left) * 4 + x).to_u64()] }
+    }
+    let paper = shade(rgba, box.top * width + box.left)
+    let moved = false
+    // Rows with ink, in runs that blank rows keep apart.
+    let (start, low, high) = (-1i64, wide, -1i64)
+    for y in 0..tall + 1 {
+        let (first, last) = (wide, -1i64)
+        if y < tall {
+            for x in 0..wide {
+                let off = shade(rgba, (box.top + y) * width + box.left + x) - paper
+                if std.num.max(off, -off) > FLAT { first = std.num.min(first, x); last = x }
+            }
+        }
+        if last >= 0 {
+            if start < 0 { start = y }
+            low = std.num.min(low, first)
+            high = std.num.max(high, last)
+            continue
+        }
+        if start < 0 { continue }
+        // A mark: low, narrow and all of it in the right half.
+        // Or a small kana, which stands a little right of the middle.
+        let small = (y - start) * 4 > wide && (y - start) * 4 < wide * 2 && (high - low) * 4 < wide * 2 && low + high - (wide - 1) > wide / 10
+        if small || (y - start) * 2 < wide && low * 20 >= wide * 11 && (high - low) * 2 < wide {
+            // A mark goes to the mirrored place; a small kana to the middle.
+            let by = if low * 20 >= wide * 11 { low - (wide - 1 - high) } else { (low + high - (wide - 1)) / 2 }
+            moved = true
+            for row in start..y {
+                for x in low - by..wide {
+                    let from = if x + by < wide { x + by } else { wide - 1 }
+                    for k in 0..4i64 {
+                        out[((row * wide + x) * 4 + k).to_u64()] = rgba[(((box.top + row) * width + box.left + from) * 4 + k).to_u64()]
+                    }
+                }
+            }
+        }
+        start = -1
+        low = wide
+        high = -1
+    }
+    if moved { .Some(move out) } else { .None }
 }
 
 /// Whether a box holds the rest of the row in `last`, which a wide space between two words took apart: level, as
