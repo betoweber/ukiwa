@@ -221,6 +221,39 @@ pub fn portions(lines: [str], n: u64) -> Vec<u64> {
     move out
 }
 
+priv fn letter_count(line: str) -> u64 {
+    let n: u64 = 0
+    for c: u32 in line.chars() { n += 1 }
+    n
+}
+
+/// The last column of a speech may hold a letter or two. Its box is then about square, and it was taken for a line
+/// of its own: it goes to the columns it stands beside.
+priv fn with_short_columns(move whole: Vec<Block>) -> Vec<Block> {
+    let short: Vec<bool> = [b.lines.len() == 1 && !upright(b.places[0]) && letter_count(b.lines[0]) <= 3 for b in whole]
+    let home: Vec<Option<u64>> = []
+    for i in 0..whole.len() {
+        let to: Option<u64> = .None
+        if short[i] {
+            for j in 0..whole.len() {
+                let last = whole[j].places[whole[j].places.len() - 1]
+                if j != i && upright(last) && beside(whole[i].places[0], last) { to = .Some(j); break }
+            }
+        }
+        home.push(to)
+    }
+    let out: Vec<Block> = [Block { lines: b.lines.clone(), places: b.places.clone() } for b in whole]
+    for i in 0..whole.len() {
+        if home[i] is .Some(j) {
+            out[j].lines.push(whole[i].lines[0].clone())
+            out[j].places.push(whole[i].places[0])
+        }
+    }
+    let kept: Vec<Block> = []
+    for i in 0..out.len() { if home[i] is .None { kept.push(Block { lines: out[i].lines.clone(), places: out[i].places.clone() }) } }
+    move kept
+}
+
 pub fn blocks(move seen: Vec<Seen>) -> Vec<Found> { blocks_at(move seen, .None) }
 
 /// The same with the place of the mouse on the picture: the sentence of running text under it comes first.
@@ -243,6 +276,7 @@ pub fn blocks_at(move seen: Vec<Seen>, mouse: Option<(i64, i64)>) -> Vec<Found> 
             whole[i].places.push(line.at)
         } else { whole.push(Block { lines: [move text], places: [line.at] }) }
     }
+    let whole = with_short_columns(move whole)
     let found: Vec<Block> = []
     let flows: u64 = 0
     for b in move whole {
