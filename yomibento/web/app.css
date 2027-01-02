@@ -501,16 +501,35 @@ progress::-moz-progress-bar{background:var(--mint);border-radius:7px}
 .covered .translation:not(.shown){display:none}
 .lines:not(.covered) .ask{display:none}
 .ask[aria-expanded=true]{border-color:var(--accent);background:var(--t-lilac)}
-.line-actions{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;margin-top:12px}
+.line-actions{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;margin-top:14px}
 .line-actions .untranslated{min-height:44px;display:flex;align-items:center}
-.meta{display:flex;gap:4px;align-items:center;font-size:13px;margin-top:4px}
+.meta{display:flex;gap:4px;align-items:center;font-size:13px;margin-top:8px}
 .meta span{min-width:0}
-.meta>button{flex:none}.meta>button:last-child{margin-right:-10px}
-.meta>span{margin-right:auto}
-.meta .when{display:flex;column-gap:6px;align-items:baseline}.when>span{flex:none;white-space:nowrap}.when>span+span::before{content:"·";margin-right:6px;color:var(--soft);opacity:.55}
+.meta>.when{display:flex;align-items:center;column-gap:6px;padding-right:2px}
+.meta>.rail{display:contents}
+.when>span,.rail>.seen{flex:none;white-space:nowrap}
+.when>span+span::before,.rail>.seen::before{content:"·";margin-right:6px;color:var(--soft);opacity:.55}
+/* Not the .from of a word's card. */
 .when>.from{display:block;font-size:inherit;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;font-weight:500;color:color-mix(in srgb,var(--ink) 45%,var(--soft))}
-.when>.seen{display:inline-flex;align-items:center}.when>.seen .icon{width:15px;height:15px;stroke-width:2;margin-right:4px}
-@media (max-width:640px){.meta .when{flex:1;flex-wrap:wrap;line-height:1.35}.when>.from{order:1;flex:0 0 100%}.when>.from::before{content:none}}
+.rail>.seen{display:inline-flex;align-items:center;padding-right:4px}
+.rail>.seen .icon{width:15px;height:15px;stroke-width:2;margin-right:4px}
+.rail>button{flex:none}.rail>button:first-of-type{margin-left:auto}.rail>button:last-child{margin-right:-10px}
+/* A phone: what can be done with the line is a column at its side, and the date and the program have the whole width. */
+@media (max-width:640px){
+  .lines li:not(.notes li,.senses li,.kanji li,.ladder li,.empty){display:grid;grid-template-columns:minmax(0,1fr) 44px;column-gap:6px;align-items:start;padding:16px 6px 14px 16px}
+  .lines>li>.line{grid-column:1;grid-row:1}
+  .lines>li>.line-actions{grid-column:1;grid-row:2;gap:10px;margin-top:12px}
+  .lines>li>.word-place{grid-column:1/-1;grid-row:3;padding-right:10px}
+  .lines>li>.translation{grid-column:1/-1;grid-row:4;padding-right:10px}
+  .lines>li>.meta{display:contents}
+  .meta>.when{grid-column:1/-1;grid-row:5;width:100%;margin-top:12px;padding-right:10px;column-gap:5px;font-size:13px}
+  .when>span+span::before{margin-right:5px}
+  .meta>.rail{grid-column:2;grid-row:1/span 2;display:flex;flex-direction:column;align-items:center;margin-top:-6px;font-size:13px}
+  .rail>.seen{height:22px;padding:0;gap:3px}
+  .rail>.seen::before{content:none}
+  .rail>.seen .icon{width:14px;height:14px;margin-right:0}
+  .rail>button,.rail>button:first-of-type,.rail>button:last-child{margin:0}
+}
 @media (max-width:899px){.lines-page .toolbar>.kana-field{flex-basis:100%}.lines li:not(.notes li,.senses li,.kanji li,.ladder li){padding:16px 14px 6px}.line{font-size:22px}
   /* A short word is touched a little beside it too. */
   .tile::before{content:"";position:absolute;inset:0 -4px}.card-body summary,.less summary{min-height:44px}.line-word{padding:12px}.pages:empty+.card-save{margin-left:0}}

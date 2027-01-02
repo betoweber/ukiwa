@@ -140,11 +140,14 @@ export default async function lines(box, app) {
         said ? iconButton("translate", t("Show translation"), { class: "ask", "aria-expanded": "false", onclick: e => e.currentTarget.setAttribute("aria-expanded", String(said.classList.toggle("shown"))) })
           : el("p", { class: "soft untranslated" }, t("No translation."))),
       said || "",
-      el("p", { class: "soft meta" }, el("span", { class: "when" }, el("span", { title: day(s.at) }, shortDay(s.at)),
-          s.source ? el("span", { class: "from", title: s.source }, s.source) : "",
-          read ? el("span", { class: "seen", title: read }, icon("eye"), el("span", { "aria-hidden": "true" }, String(s.seen)), el("span", { class: "sr" }, read)) : ""),
-        iconButton("report", t("Report a problem"), { class: "quiet", onclick: () => reportLine(s) }),
-        iconButton("remove", t("Remove this line"), { class: "quiet danger", onclick: () => remove("sentences/" + encodeURIComponent(s.id), t("Line removed"), refresh) })));
+      // On a phone the second group stands as a column at the side of the line.
+      el("div", { class: "soft meta" },
+        el("span", { class: "when" }, el("span", { title: day(s.at) }, shortDay(s.at)),
+          s.source ? el("span", { class: "from", title: s.source }, s.source) : ""),
+        el("span", { class: "rail" },
+          read ? el("span", { class: "seen", title: read }, icon("eye"), el("span", { "aria-hidden": "true" }, String(s.seen)), el("span", { class: "sr" }, read)) : "",
+          iconButton("report", t("Report a problem"), { class: "quiet", onclick: () => reportLine(s) }),
+          iconButton("remove", t("Remove this line"), { class: "quiet danger", onclick: () => remove("sentences/" + encodeURIComponent(s.id), t("Line removed"), refresh) }))));
   };
 
   // What was selected with the mouse, as it was on the screen: the page has a box for each word and its reading above.
