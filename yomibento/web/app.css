@@ -514,9 +514,12 @@ progress::-moz-progress-bar{background:var(--mint);border-radius:7px}
 .meta>.seen{display:inline-flex;align-items:center;padding-right:4px}
 .meta>.seen .icon{width:15px;height:15px;stroke-width:2;margin-right:4px}
 .rail>button{flex:none}.rail>button:first-of-type{margin-left:auto}.rail>button:last-child{margin-right:-10px}
+@media (max-width:899px){.lines-page .toolbar>.kana-field{flex-basis:100%}.lines li:not(.notes li,.senses li,.kanji li,.ladder li){padding:16px 14px 6px}.line{font-size:22px}
+  /* A short word is touched a little beside it too. */
+  .tile::before{content:"";position:absolute;inset:0 -4px}.card-body summary,.less summary{min-height:44px}.line-word{padding:12px}.pages:empty+.card-save{margin-left:0}}
 /* A phone: what can be done with the line is a column at its side, with how often it was read at the foot of it. */
 @media (max-width:640px){
-  .lines li:not(.notes li,.senses li,.kanji li,.ladder li,.empty){display:grid;grid-template-columns:minmax(0,1fr) 44px;column-gap:6px;align-items:start;padding:16px 6px 14px 16px}
+  .lines li:not(.notes li,.senses li,.kanji li,.ladder li,.empty){display:grid;grid-template-columns:minmax(0,1fr) minmax(44px,auto);column-gap:6px;align-items:start;padding:16px 6px 14px 16px}
   .lines>li>.line{grid-column:1;grid-row:1}
   .lines>li>.line-actions{grid-column:1;grid-row:2;gap:10px;margin-top:12px}
   .lines>li>.word-place{grid-column:1/-1;grid-row:3;padding-right:10px}
@@ -525,16 +528,13 @@ progress::-moz-progress-bar{background:var(--mint);border-radius:7px}
   .meta>.when{grid-column:1/-1;grid-row:5;width:100%;margin-top:12px;padding-right:10px;column-gap:5px;font-size:13px}
   .meta>.when:has(+.seen){grid-column:1;padding-right:0}
   .when>span+span::before{margin-right:5px}
-  .meta>.seen{grid-column:2;grid-row:5;justify-self:center;margin-top:12px;padding:0;gap:3px;font-size:13px;line-height:1.55}
+  .meta>.seen{grid-column:2;grid-row:5;justify-self:end;margin-top:12px;padding:0 10px 0 0;gap:3px;font-size:13px;line-height:1.55}
   .meta>.seen::before{content:none}
   .meta>.seen .icon{width:14px;height:14px;margin-right:0}
-  .meta>.rail{grid-column:2;grid-row:1/span 2;display:flex;flex-direction:column;align-items:center;margin-top:-6px}
+  .meta>.rail{grid-column:2;grid-row:1/span 2;justify-self:end;width:44px;display:flex;flex-direction:column;align-items:center}
   .rail>button,.rail>button:first-of-type,.rail>button:last-child{margin:0}
   .rail>.danger{order:-1}
 }
-@media (max-width:899px){.lines-page .toolbar>.kana-field{flex-basis:100%}.lines li:not(.notes li,.senses li,.kanji li,.ladder li){padding:16px 14px 6px}.line{font-size:22px}
-  /* A short word is touched a little beside it too. */
-  .tile::before{content:"";position:absolute;inset:0 -4px}.card-body summary,.less summary{min-height:44px}.line-word{padding:12px}.pages:empty+.card-save{margin-left:0}}
 
 /* Kana */
 .kana-page{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;align-items:start}
