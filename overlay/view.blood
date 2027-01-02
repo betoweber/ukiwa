@@ -528,7 +528,7 @@ pub fn View.place(v: View) -> (u64, u64) {
     (0, v.order.len())
 }
 
-priv fn View.show_block(mut v: View, i: u64) -> Effect {
+pub fn View.show_block(mut v: View, i: u64) -> Effect {
     if i < v.blocks.len() && i != v.block {
         let text = v.blocks[i].clone()
         v.start()

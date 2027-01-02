@@ -97,6 +97,13 @@ priv fn exact(english: str) -> str {
         "Always open here  ここに固定" => "Abrir sempre aqui  ここに固定",
         "Open by the text again  固定を外す" => "Voltar a abrir junto do texto  固定を外す",
         "close" => "fechar"
+        "Finding text…" => "Procurando texto…"
+        "Arrows choose, Enter reads" => "Setas escolhem, Enter lê"
+        "Click or drag" => "Clique ou arraste"
+        "No text found, drag a box" => "Nenhum texto achado, arraste uma caixa"
+        "No text in this area, try again" => "Nenhum texto nesta área, tente de novo"
+        "Area too small, drag a bit more" => "Área pequena demais, arraste um pouco mais"
+        "cancel" => "sair"
         "buttons" => "botões"
         "trans." => "trad."
         "card" => "cartão"

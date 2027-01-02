@@ -67,7 +67,7 @@ priv fn run() -> u8 needs { Host, std.sys.Stdio } {
     let args = std.os.args()
     let word = if args.len() > 0 { args[0].clone() } else { "" }
     match word {
-        "" | "background" | "read" | "toggle" | "settings" | "close" | "quit" => {}
+        "" | "background" | "read" | "toggle" | "mark" | "settings" | "close" | "quit" => {}
         "setting" | "program" if args.len() == 1 || args.len() == 3 => return ask_or_change(args)
         _ => {
             std.sys.Stdio.eprintln(HELP)

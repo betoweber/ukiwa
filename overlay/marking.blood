@@ -1,0 +1,257 @@
+/// The program's side of choosing on the screen (mark.blood): the picture, the keys and the mouse, and what is read.
+namespace yomibento.overlay
+
+priv const NOT_SEEN: str = "The screen could not be captured."
+
+/// Puts the picture of the monitor with the mouse on it, darkened, and reads it meanwhile. Again, it goes away.
+pub fn App.mark_screen(mut a: App) needs { Host } {
+    if !a.marking.is_empty() { a.close(); return }
+    let shown = a.stage.is_shown()
+    a.whole = false
+    a.over = .None
+    a.load_settings()
+    a.close()
+    if shown { std.sys.Clock.sleep(std.time.millis(150)) }
+    let target = what_to_read()
+    // The mouse that a game holds points at nothing.
+    let mouse: Option<(i64, i64)> = if a.stage.pointer_held() { .None } else { target.mouse }
+    a.aim(target.monitor.clone())
+    a.put_back()
+    if (std.sys.Env.var("YOMIBENTO_WORKER") ?? "").is_empty() && !has_models(a.data) {
+        a.view.show_message(.Failed, "The reading models are not installed. Run the Ukiwa installer again.")
+        a.draw()
+        return
+    }
+    // Twice: the one that is shown has the panels in it, the one that is read has not.
+    let clean = "${runtime_dir()}/yomibento-${a.id}-shown.rgba"
+    let seen = capture(target.monitor, clean, true)
+    let rgba: Vec<u8> = []
+    try { rgba = std.sys.Fs.read(clean)? } catch { std.sys.IoError { .. } => {} }
+    remove_file(clean)
+    let size = match seen {
+        .Ok(found) => found
+        .Err(why) => {
+            a.view.show_message(.Failed, why)
+            a.draw()
+            return
+        }
+    }
+    a.id += 1
+    a.image = "${runtime_dir()}/yomibento-${a.id}.rgba"
+    if !(capture(target.monitor, a.image, false) is .Ok(found) && found.0 == size.0 && found.1 == size.1) {
+        a.close()
+        a.view.show_message(.Failed, NOT_SEEN)
+        a.draw()
+        return
+    }
+    try { a.shot = std.sys.Fs.read(a.image)? } catch { std.sys.IoError { .. } => {} }
+    a.pause()
+    a.picture_width = size.0
+    a.picture_height = size.1
+    a.over = target.program.clone()
+    if a.over.clone() is .Some(p) { keep_seen(a.data, p, now_seconds()) }
+    a.begin_view()
+    let (w, h) = (a.seen.area.w.to_u64(), a.seen.area.h.to_u64())
+    a.marking = [Marking.new(photo_of(rgba.view_of(), size.0, size.1, w, h))]
+    let at: (i64, i64) = if mouse is .Some(m) { (m.0 * size.0.to_i64() / 10_000, m.1 * size.1.to_i64() / 10_000) } else { (-1, -1) }
+    a.read_part(Area { x: 0, y: 0, w: 0, h: 0 }, false, at)
+    a.paint_marking()
+    a.until = std.sys.Clock.now() + MARK_STAYS
+}
+
+/// A view for a new reading, with what is saved already.
+priv fn App.begin_view(mut a: App) needs { Host } {
+    a.view.prefs = a.settings.clone()
+    let Saved { all, known } = saved_from(read_or_empty("${a.data}/saved.txt"))
+    a.view.saved = move all
+    a.view.known = move known
+    a.view.start()
+    a.view.here = a.here()
+}
+
+/// Asks the worker for the texts of the picture, or of the box `part` of it.
+priv fn App.read_part(mut a: App, part: Area, cut: bool, mouse: (i64, i64)) needs { Host } {
+    a.request = std.json.encode(ReadRequest { id: a.id, image: a.image.clone(), width: a.picture_width, height: a.picture_height, left: part.x.to_i64(), top: part.y.to_i64(), wide: part.w.to_i64(), tall: part.h.to_i64(), cut, mouse_x: mouse.0, mouse_y: mouse.1, translate: a.settings.translation != "off" })
+    a.ask()
+}
+
+/// The worker takes the picture away once it has read it; for another reading it is written again.
+priv fn App.write_shot(mut a: App) -> bool needs { Host } {
+    a.id += 1
+    a.image = "${runtime_dir()}/yomibento-${a.id}.rgba"
+    try { std.sys.Fs.write(a.image, a.shot.clone())?; true } catch { std.sys.IoError { .. } => false }
+}
+
+/// Where the mouse and the keys are while it is up.
+pub fn App.take_for_marking(mut a: App) needs { Host } {
+    if a.marking.is_empty() || !a.marking[0].taking { return }
+    if a.stage.take_over() != .Later { a.marking[0].taking = false }
+}
+
+/// The pieces of each text found, from the monitor's corner.
+priv fn App.marked_areas(a: App) -> Vec<Vec<Area>> {
+    let out: Vec<Vec<Area>> = []
+    for i in 0..a.view.blocks.len() {
+        let pieces: Vec<Area> = []
+        if i < a.view.parts.len() { pieces = a.areas(a.view.parts[i]) }
+        if pieces.is_empty() && i < a.view.lines.len() { pieces = a.areas(a.view.lines[i]) }
+        if pieces.is_empty() && i < a.view.boxes.len() { pieces = a.areas(Vec.filled(1, a.view.boxes[i].clone())) }
+        out.push([Area { x: p.x - a.seen.area.x, y: p.y - a.seen.area.y, w: p.w, h: p.h } for p in pieces])
+    }
+    move out
+}
+
+/// The worker answered while the picture is up.
+pub fn App.marking_heard(mut a: App) needs { Host } {
+    let failed = a.view.phase == .Failed && !a.view.is_nothing()
+    if failed {
+        // What went wrong is said where it always is.
+        let old = std.mem.replace(mut a.view, View.new())
+        a.stop_marking()
+        a.view = move old
+        a.draw()
+        return
+    }
+    let nothing = a.view.is_nothing()
+    if !nothing && a.view.blocks.is_empty() { return }
+    let boxed = !a.marking.is_empty() && a.marking[0].full is .Some(_)
+    if boxed && !nothing { a.stop_marking(); a.draw(); return }
+    if boxed {
+        // Back to all the texts, and to a picture that was not cut.
+        if !a.marking.is_empty() {
+            if std.mem.take(mut a.marking[0].full) is .Some(v) { a.view = move v }
+            a.marking[0].told = .Empty
+            a.marking[0].stale = true
+        }
+        a.waiting = false
+        return
+    }
+    let areas = a.marked_areas()
+    if a.marking.is_empty() { return }
+    let told = a.marking[0].told
+    if told == .Searching || told == .Ready || told == .Nothing { a.marking[0].told = if areas.is_empty() { .Nothing } else { .Ready } }
+    a.marking[0].blocks = move areas
+    // Without a mouse one of them is chosen from the start.
+    if a.stage.pointer_held() && a.marking[0].over is .None {
+        a.marking[0].over = a.marking[0].first()
+        a.marking[0].by_key = true
+    }
+    a.marking[0].stale = true
+}
+
+/// Takes the picture away. The texts that were found stay with the view.
+priv fn App.stop_marking(mut a: App) needs { Host } {
+    a.marking = []
+    a.shot = []
+    a.until = 0
+    a.stage.give_back(true)
+    a.stage.hide()
+    // The strip is placed anew.
+    a.spot = .None
+}
+
+/// Reads the text that was chosen.
+priv fn App.read_chosen(mut a: App, block: u64) needs { Host } {
+    a.stop_marking()
+    // The compositor needs a few frames to take the picture off before the strip comes.
+    std.sys.Clock.sleep(std.time.millis(50))
+    match a.view.show_block(block) {
+        .Analyze(text) => {
+            a.scroll = AT_WORDS
+            a.id += 1
+            a.request = std.json.encode(AnalyzeRequest { id: a.id, text: text.clone(), translate: a.settings.translation != "off" })
+            a.draw()
+            a.ask()
+        }
+        // It is the one the worker took apart already, or is about to.
+        _ => a.draw()
+    }
+}
+
+/// Reads only what is in the box.
+priv fn App.read_box(mut a: App, box: Area) needs { Host } {
+    if a.marking.is_empty() || a.marking[0].full is .Some(_) { return }
+    let (pw, ph, w, h) = (a.picture_width, a.picture_height, a.seen.area.w, a.seen.area.h)
+    let (x, y) = (in_picture(box.x, w, pw), in_picture(box.y, h, ph))
+    let part = Area { x: x.to_i32(), y: y.to_i32(), w: (in_picture(box.x + box.w, w, pw) - x).to_i32(), h: (in_picture(box.y + box.h, h, ph) - y).to_i32() }
+    if !a.write_shot() { return }
+    let all = std.mem.replace(mut a.view, View.new())
+    a.marking[0].full = .Some(move all)
+    a.marking[0].told = .Searching
+    a.marking[0].stale = true
+    a.begin_view()
+    a.read_part(part, true, (-1, -1))
+}
+
+/// What the mouse and the keys do while the picture is up. False when it is something else.
+pub fn App.marking_event(mut a: App, what: Happening) -> bool needs { Host } {
+    if a.marking.is_empty() { return false }
+    match what {
+        .Worker => return false
+        .Command(_) => return false
+        .Shortcut(_) => { a.close(); return true }
+        .Outside => { a.close(); return true }
+        _ => {}
+    }
+    a.until = std.sys.Clock.now() + MARK_STAYS
+    let over = a.marking[0].over
+    let ready = a.marking[0].full is .None
+    match what {
+        .Pressed { button, x, y, .. } => {
+            if button == 3 { a.close() }
+            else if button == 1 { a.marking[0].press = .Some((x, y)) }
+        }
+        .Moved { x, y, .. } => {
+            if a.marking[0].press is .Some(from) {
+                let drawn = spanned(from, x, y)
+                if drawn is .Some(_) || a.marking[0].drawn is .Some(_) {
+                    a.marking[0].drawn = drawn
+                    a.marking[0].stale = true
+                }
+            } else {
+                let under = a.marking[0].at(x, y, (3.0 * a.scale).to_i64())
+                if under != over || a.marking[0].by_key {
+                    a.marking[0].over = under
+                    a.marking[0].by_key = false
+                    a.marking[0].stale = true
+                }
+                a.stage.pointing(under.is_some())
+            }
+        }
+        .Released => {
+            if a.marking[0].press is .None { return true }
+            a.marking[0].press = .None
+            if std.mem.take(mut a.marking[0].drawn) is .Some(box) {
+                a.marking[0].stale = true
+                if too_small(box) { a.marking[0].told = .Small } else { a.read_box(box) }
+            } else if over is .Some(i) && ready { a.read_chosen(i) }
+        }
+        .Typed { key, .. } => {
+            match key {
+                "Escape" => a.close()
+                "Return" | "KP_Enter" => { if over is .Some(i) && ready { a.read_chosen(i) } }
+                "Left" | "Right" | "Up" | "Down" => {
+                    let dx: i64 = if key == "Left" { -1 } else if key == "Right" { 1 } else { 0 }
+                    let dy: i64 = if key == "Up" { -1 } else if key == "Down" { 1 } else { 0 }
+                    a.marking[0].over = if over is .Some(i) { .Some(a.marking[0].beside(i, dx, dy)) } else { a.marking[0].first() }
+                    a.marking[0].by_key = true
+                    a.marking[0].stale = true
+                }
+                _ => {}
+            }
+        }
+        _ => {}
+    }
+    true
+}
+
+/// Paints the picture again when something changed, not more often than the screen shows it.
+pub fn App.paint_marking(mut a: App) needs { Host } {
+    if a.marking.is_empty() { return }
+    let now = std.sys.Clock.now()
+    let canvas = a.marking[0].paint(mut a.fonts, a.scale, theme_of(a.settings.theme).colors, a.settings.language, a.stage.pointer_out())
+    a.marking[0].stale = false
+    a.marking[0].painted = now
+    a.stage.aim(a.seen)
+    a.stage.cover(a.seen.area.x, a.seen.area.y, move canvas)
+}

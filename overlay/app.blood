@@ -56,6 +56,8 @@ pub struct App {
     /// The picture being read, until its text is found, and whether it was taken again because the text had changed.
     pub shot: Vec<u8> = []
     pub rechecked: bool = false
+    /// While a text is being chosen on the screen (marking.blood).
+    pub marking: Vec<Marking> = []
     pub heard: u64 = 0
     /// What the strip said when the shortcut was pressed again, until the screen is known to say something
     /// else: the same text closes it. Nothing is shown meanwhile, unless it takes long.
@@ -176,6 +178,7 @@ priv fn App.ask_about(mut a: App, what: Ask, text: str) needs { Host } {
 
 /// Lays the view out again and shows it: clear of the game's text while reading, else at the bottom.
 pub fn App.draw(mut a: App) needs { Host } {
+    if !a.marking.is_empty() { a.marking[0].stale = true; return }
     // Nobody waits behind an error message.
     if a.view.phase == .Failed { a.game.resume() }
     let was_shown = a.stage.is_shown()
@@ -364,7 +367,7 @@ priv fn App.over_writing(mut a: App, widest: i64, up: bool) -> bool needs { Host
 }
 
 /// A place on the monitor, `whole` across, in a picture of it that is `pixels` across.
-priv fn in_picture(at: i32, whole: i32, pixels: u64) -> i64 { at.to_i64() * pixels.to_i64() / whole.to_i64() }
+pub fn in_picture(at: i32, whole: i32, pixels: u64) -> i64 { at.to_i64() * pixels.to_i64() / whole.to_i64() }
 
 /// The letters for the place the strip opens at, from the picture taken before it was there.
 priv fn App.seen_through(mut a: App, widest: i64, up: bool) -> Option<Tone> needs { Host } {
@@ -384,7 +387,7 @@ priv fn App.seen_through(mut a: App, widest: i64, up: bool) -> Option<Tone> need
 /// Where all of the running text is that the sentence being read belongs to.
 priv fn App.column(a: App) -> Option<Area> { on_screen(a.view.column().view_of(), a.picture_width, a.picture_height, a.seen.area) }
 
-priv fn App.areas(a: App, boxes: Vec<Vec<i64>>) -> Vec<Area> {
+pub fn App.areas(a: App, boxes: Vec<Vec<i64>>) -> Vec<Area> {
     let out: Vec<Area> = []
     for b in boxes { if on_screen(b.view_of(), a.picture_width, a.picture_height, a.seen.area) is .Some(r) { out.push(r) } }
     move out
@@ -532,7 +535,7 @@ priv fn App.go_to(mut a: App, m: Monitor) needs { Host } {
 
 /// To where it was put by hand, after a new reading or another size. A monitor that is gone is none: then the strip
 /// opens by its text.
-priv fn App.put_back(mut a: App) needs { Host } {
+pub fn App.put_back(mut a: App) needs { Host } {
     let .Some((name, place)) = a.hand.clone() else { return }
     let there = name.is_empty()
     if !there { for m in a.stage.monitors() { if m.name == name { a.go_to(m); there = true; break } } }
@@ -587,6 +590,14 @@ pub fn App.fail(mut a: App, text: str) needs { Host } {
 
 /// Closes the strip; a reading still under way is left to finish unheard.
 pub fn App.close(mut a: App) needs { Host } {
+    if !a.marking.is_empty() {
+        a.marking = []
+        a.shot = []
+        a.stage.give_back(true)
+        a.spot = .None
+        // Nothing of it was read for the person.
+        a.view.line = .None
+    }
     a.log_line(a.view.line.clone())
     a.waiting = false
     // No picture of the screen stays, also when the worker never took it.
@@ -621,7 +632,7 @@ priv fn App.log_line(mut a: App, read: Option<Line>) needs { Host } {
 
 priv fn now_ms() -> i64 needs { Host } { std.sys.Clock.wall().ns / 1_000_000 }
 
-priv fn now_seconds() -> i64 needs { Host } { std.sys.Clock.wall().ns / 1_000_000_000 }
+pub fn now_seconds() -> i64 needs { Host } { std.sys.Clock.wall().ns / 1_000_000_000 }
 
 priv fn App.add_to_inbox(a: App, record: str) -> bool needs { Host } {
     try { std.sys.Fs.make_dir_all(a.data)? } catch { std.sys.IoError { .. } => {} }
@@ -731,7 +742,7 @@ priv fn has_models(data: str) -> bool needs { Host } {
 }
 
 /// Sends the request in flight to the worker.
-priv fn App.ask(mut a: App) needs { Host } {
+pub fn App.ask(mut a: App) needs { Host } {
     a.waiting = true
     a.retried = false
     a.heard = std.sys.Clock.now()
@@ -790,11 +801,14 @@ pub fn App.hear(mut a: App) needs { Host } {
         }
     }
     if hidden && a.view.phase == .Failed { a.was = .None }
+    if changed && !a.marking.is_empty() { a.marking_heard(); return }
     if changed && (a.stage.is_shown() || hidden && a.was.is_none()) { a.draw() }
 }
 
 /// Whether the text just found is no longer what the screen says. Not asked where the strip covers it.
 priv fn App.still_changing(mut a: App, reply: Reply) -> bool needs { Host } {
+    // The picture of one who is choosing on the screen stands still, and a box is read from it.
+    if !a.marking.is_empty() { return false }
     let shot = std.mem.take(mut a.shot)
     if a.rechecked || shot.is_empty() || reply.boxes.is_empty() || reply.lines.is_empty() || reply.lines[0].is_empty() { return false }
     let box = reply.boxes[0].view_of()
@@ -835,6 +849,10 @@ pub fn App.command(mut a: App, command: str) needs { Host } {
             else if a.was.is_some() || a.view.phase == .Reading || a.view.phase == .Failed && !a.view.is_nothing() { a.close() }
             // The game may say something new by now.
             else { a.read_after(true, .Some(if a.view.blocks.is_empty() { "" } else { a.view.blocks[0].clone() }), .None) }
+        }
+        "mark" => {
+            if !a.debounce.accept(command, std.sys.Clock.now()) { return }
+            a.mark_screen()
         }
         "quit" => a.quit = true
         "hello" => { a.load_settings(); a.notice("Ukiwa is already running.", true, 10) }
@@ -985,7 +1003,7 @@ priv fn App.open_settings(mut a: App) needs { Host } {
 
 priv const NOT_KEPT: str = "The answer could not be saved. Is the disk full?"
 
-priv fn App.here(a: App) -> Option<Listed> needs { Host } {
+pub fn App.here(a: App) -> Option<Listed> needs { Host } {
     if a.over.clone() is .Some(p) { .Some(known_as(programs_seen(a.data), p, .Open)) } else { .None }
 }
 
@@ -1093,6 +1111,7 @@ priv fn study_program() -> Option<str> needs { Host } {
 }
 
 pub fn App.happened(mut a: App, what: Happening) needs { Host } {
+    if a.marking_event(what) { return }
     match what {
         .Typed { mods, key } => {
             a.key(mods, key)
@@ -1163,6 +1182,7 @@ pub const NO_WORD: u64 = 1_000_000
 
 /// How long the loop may sleep: forever, unless something is timed or animating.
 pub fn App.patience(a: App) -> i32 needs { Host } {
+    if !a.marking.is_empty() { return if a.marking[0].stale || a.marking[0].taking { 16 } else { 1000 } }
     if a.anim_start != 0 { return 16 }
     if a.said_at != 0 {
         // Until the next wave comes or goes.
@@ -1255,6 +1275,12 @@ priv fn App.step_tick(mut a: App, now: u64) needs { Host } {
 
 pub fn App.tick(mut a: App) needs { Host } {
     let now = std.sys.Clock.now()
+    if !a.marking.is_empty() {
+        a.take_for_marking()
+        a.stage.settle()
+        if a.stage.turned_away() { a.close() }
+        else if !a.marking.is_empty() && a.marking[0].stale && now >= a.marking[0].painted + MARK_FRAME { a.paint_marking() }
+    }
     a.mind()
     if a.said_at != 0 && a.anim_start == 0 { a.step_waves(now) }
     if a.copied_at != 0 && a.anim_start == 0 { a.step_tick(now) }

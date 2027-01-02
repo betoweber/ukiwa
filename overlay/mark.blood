@@ -1,0 +1,226 @@
+/// Choosing on the screen what is read: the picture of the monitor stands over it, darkened, with the texts that were
+/// found lit a little. A click reads one of them, and a box that is drawn reads only what is inside. Nothing is done to
+/// the game.
+namespace yomibento.overlay
+
+/// The veil over the picture, and how much of it stays on a text that was found, of 255.
+priv const VEIL: u32 = 0x0A0A14
+priv const DARK: u32 = 107
+priv const FOUND: u32 = 61
+/// A press that moves less than this is a click, and a box must be this large.
+priv const STILL: i64 = 12
+priv const NARROW: i64 = 24
+priv const LOW: i64 = 16
+/// It goes by itself when nobody does anything.
+pub const MARK_STAYS: u64 = 60_000_000_000
+/// At least this long between two pictures of it.
+pub const MARK_FRAME: u64 = 16_000_000
+
+/// What the sign at the top says.
+@derive(Copy, Eq, Show)
+pub enum Told { Searching, Ready, Nothing, Empty, Small }
+
+pub struct Marking {
+    /// The monitor as it was, in its own pixels, and the same darkened.
+    pub photo: Canvas
+    pub base: Canvas
+    /// Of each text found, the pieces of it, from the monitor's corner.
+    pub blocks: Vec<Vec<Area>>
+    pub told: Told = .Searching
+    pub over: Option<u64> = .None
+    /// Whether the keys chose what is over.
+    pub by_key: bool = false
+    pub press: Option<(i64, i64)> = .None
+    pub drawn: Option<Area> = .None
+    /// While the box is being read: the view with all the texts, to come back to when there is none in it.
+    pub full: Option<View> = .None
+    /// When something changed that is not on the screen yet, or false; and when it was last painted.
+    pub stale: bool = false
+    pub painted: u64 = 0
+    /// Whether the keys are still to be taken.
+    pub taking: bool = true
+}
+
+/// The picture, `wide` by `tall`, as opaque pixels of that size.
+pub fn photo_of(rgba: [u8], width: u64, height: u64, wide: u64, tall: u64) -> Canvas {
+    let out = Canvas.new(wide, tall)
+    if rgba.len != width * height * 4 || wide == 0 || tall == 0 { return move out }
+    for y in 0..tall {
+        let row = y * height / tall * width
+        for x in 0..wide {
+            let at = (row + x * width / wide) * 4
+            out.pixels[y * wide + x] = 0xFF000000u32 | rgba[at].to_u32() << 16 | rgba[at + 1].to_u32() << 8 | rgba[at + 2].to_u32()
+        }
+    }
+    move out
+}
+
+pub fn Marking.new(move photo: Canvas) -> Marking {
+    let base = Canvas { width: photo.width, height: photo.height, pixels: photo.pixels.clone() }
+    base.round(0, 0, base.width.to_i64(), base.height.to_i64(), 0, VEIL, DARK)
+    Marking { photo: move photo, base: move base, blocks: [] }
+}
+
+/// So many points on this monitor.
+priv fn px(scale: f64, n: f64) -> i64 { (n * scale + 0.5).to_i64() }
+
+priv fn grown(a: Area, x: i64, y: i64) -> Area {
+    Area { x: a.x - x.to_i32(), y: a.y - y.to_i32(), w: a.w + (x * 2).to_i32(), h: a.h + (y * 2).to_i32() }
+}
+
+/// The picture shows again in this place, under `veil` of the dark.
+priv fn Canvas.lit(mut c: Canvas, from: Canvas, at: Area, radius: i64, veil: u32) {
+    let (x, y, w, h) = (at.x.to_i64(), at.y.to_i64(), at.w.to_i64(), at.h.to_i64())
+    let r = std.num.max(std.num.min(radius, std.num.min(w, h) / 2), 0)
+    for row in std.num.max(y, 0)..std.num.min(y + h, c.height.to_i64()) {
+        let edge = std.num.min(row - y, y + h - 1 - row)
+        let inset = if edge < r { r - edge } else { 0 }
+        let base = row.to_u64() * c.width
+        for col in std.num.max(x + inset, 0)..std.num.min(x + w - inset, c.width.to_i64()) { c.pixels[base + col.to_u64()] = from.pixels[base + col.to_u64()] }
+    }
+    c.round(x + 0, y, w, h, r, VEIL, veil)
+}
+
+/// A line `thick` wide round this place.
+priv fn Canvas.ring(mut c: Canvas, at: Area, radius: i64, thick: i64, color: u32) {
+    c.glass(at.x.to_i64(), at.y.to_i64(), at.w.to_i64(), at.h.to_i64(), radius, thick, 0, 0, color)
+}
+
+/// Whether a column of writing, which is marked down its side and not underneath.
+priv fn standing(a: Area) -> bool { a.h * 2 >= a.w * 3 }
+
+/// The text at this place, the smallest of those that are there.
+pub fn Marking.at(m: Marking, x: i64, y: i64, reach: i64) -> Option<u64> {
+    let found: Option<u64> = .None
+    let least: i64 = 0
+    for i in 0..m.blocks.len() {
+        for a in m.blocks[i] {
+            let g = grown(a, reach, reach)
+            let size = g.w.to_i64() * g.h.to_i64()
+            if x >= g.x.to_i64() && x < (g.x + g.w).to_i64() && y >= g.y.to_i64() && y < (g.y + g.h).to_i64() && (found is .None || size < least) {
+                found = .Some(i)
+                least = size
+            }
+        }
+    }
+    found
+}
+
+priv fn middle(parts: Vec<Area>) -> (i64, i64) {
+    if parts.is_empty() { return (0, 0) }
+    ((parts[0].x + parts[0].w / 2).to_i64(), (parts[0].y + parts[0].h / 2).to_i64())
+}
+
+/// Where the keys begin: the most writing in the lower half, where speech mostly is, or else anywhere.
+pub fn Marking.first(m: Marking) -> Option<u64> {
+    let found: Option<u64> = .None
+    let (best, low) = (0i64, false)
+    for i in 0..m.blocks.len() {
+        let size: i64 = 0
+        for a in m.blocks[i] { size += a.w.to_i64() * a.h.to_i64() }
+        let under = middle(m.blocks[i]).1 > m.base.height.to_i64() / 2
+        if found is .None || under && !low || under == low && size > best {
+            found = .Some(i)
+            best = size
+            low = under
+        }
+    }
+    found
+}
+
+/// The nearest text that way: `dx` and `dy` are the arrow, each -1, 0 or 1.
+pub fn Marking.beside(m: Marking, from: u64, dx: i64, dy: i64) -> u64 {
+    if from >= m.blocks.len() { return from }
+    let here = middle(m.blocks[from])
+    let found = from
+    let best: i64 = -1
+    for i in 0..m.blocks.len() {
+        if i == from { continue }
+        let there = middle(m.blocks[i])
+        let along = (there.0 - here.0) * dx + (there.1 - here.1) * dy
+        if along <= 0 { continue }
+        let aside = (there.0 - here.0) * dy - (there.1 - here.1) * dx
+        // One straight ahead before a nearer one far to the side.
+        let far = along + std.num.max(aside, -aside) * 3
+        if best < 0 || far < best {
+            best = far
+            found = i
+        }
+    }
+    found
+}
+
+/// The box that a press and the mouse's place span.
+pub fn spanned(from: (i64, i64), x: i64, y: i64) -> Option<Area> {
+    if std.num.max(x - from.0, from.0 - x) < STILL && std.num.max(y - from.1, from.1 - y) < STILL { return .None }
+    .Some(Area { x: std.num.min(from.0, x).to_i32(), y: std.num.min(from.1, y).to_i32(), w: std.num.max(x - from.0, from.0 - x).to_i32(), h: std.num.max(y - from.1, from.1 - y).to_i32() })
+}
+
+pub fn too_small(a: Area) -> bool { a.w.to_i64() < NARROW || a.h.to_i64() < LOW }
+
+/// The whole of it as it is now.
+pub fn Marking.paint(m: Marking, mut fonts: Fonts, scale: f64, colors: Colors, lang: str, keys: bool) -> Canvas needs { Letters } {
+    let c = Canvas { width: m.base.width, height: m.base.height, pixels: m.base.pixels.clone() }
+    if m.drawn is .Some(a) {
+        c.lit(m.photo, a, px(scale, 6.0), 0)
+        c.ring(grown(a, px(scale, 3.5), px(scale, 3.5)), px(scale, 8.0), std.num.max(px(scale, 1.5), 1), 0x0E0C18)
+        c.ring(grown(a, px(scale, 2.0), px(scale, 2.0)), px(scale, 6.0), std.num.max(px(scale, 2.2), 2), colors.mark)
+        c.sign(mut fonts, scale, colors, lang, m.told, keys)
+        return move c
+    }
+    for i in 0..m.blocks.len() {
+        if m.over == .Some(i) { continue }
+        for a in m.blocks[i] {
+            let g = grown(a, px(scale, 1.5), px(scale, 2.0))
+            c.lit(m.photo, g, px(scale, 4.0), FOUND)
+            let bar = std.num.max(px(scale, 1.5), 1)
+            let (x, y, w, h) = (g.x.to_i64(), g.y.to_i64(), g.w.to_i64(), g.h.to_i64())
+            if standing(a) { c.round(x + w - bar, y + px(scale, 2.0), bar, h - px(scale, 4.0), 0, colors.mark, 100) }
+            else { c.round(x + px(scale, 2.0), y + h - bar, w - px(scale, 4.0), bar, 0, colors.mark, 100) }
+        }
+    }
+    if m.over is .Some(i) && i < m.blocks.len() {
+        let thick = std.num.max(px(scale, if m.by_key { 3.0 } else { 2.3 }), 2)
+        let pad = px(scale, if m.by_key { 7.0 } else { 3.5 })
+        for a in m.blocks[i] {
+            let g = grown(a, pad, std.num.max(pad - px(scale, 1.0), 1))
+            c.lit(m.photo, g, px(scale, 5.5), 0)
+        }
+        for a in m.blocks[i] {
+            let g = grown(a, pad, std.num.max(pad - px(scale, 1.0), 1))
+            c.ring(grown(g, px(scale, 1.5), px(scale, 1.5)), px(scale, 7.0), std.num.max(px(scale, 1.5), 1), 0x0E0C18)
+            c.ring(g, px(scale, 5.5), thick, colors.mark)
+            if m.by_key { c.ring(grown(g, -thick - px(scale, 2.0), -thick - px(scale, 2.0)), px(scale, 3.0), std.num.max(px(scale, 2.0), 1), colors.ink) }
+        }
+    }
+    c.sign(mut fonts, scale, colors, lang, m.told, keys)
+    // Out of the way of the mouse and of what is there to be chosen.
+    move c
+}
+
+/// One line that says what this is and how to leave it: at the top, or at the foot when a text or the box is there.
+priv fn Canvas.sign(mut c: Canvas, mut fonts: Fonts, scale: f64, colors: Colors, lang: str, told: Told, keys: bool) needs { Letters } {
+    let (japanese, what) = match told {
+        .Searching => ("読み取り中", "Finding text…")
+        .Ready => if keys { ("画面で選ぶ", "Arrows choose, Enter reads") } else { ("画面で選ぶ", "Click or drag") }
+        .Nothing => ("文字なし", "No text found, drag a box")
+        .Empty => ("文字なし", "No text in this area, try again")
+        .Small => ("範囲が小さい", "Area too small, drag a bit more")
+    }
+    let said = say(lang, what)
+    let out = std.text.join(["Esc", say(lang, "cancel")], "  ")
+    let (big, small) = (px(scale, 15.0).to_u64().to_u32(), px(scale, 12.0).to_u64().to_u32())
+    let gap = px(scale, 12.0)
+    let wide = fonts.width(japanese, big) + fonts.width(said, small) + fonts.width(out, small) + gap * 4
+    let tall = px(scale, 36.0)
+    let x = (c.width.to_i64() - wide) / 2
+    let y = px(scale, 16.0)
+    c.glass(x, y, wide, tall, tall / 2, std.num.max(px(scale, 1.5), 1), colors.panel, 240, if told == .Empty || told == .Small { colors.bad } else { colors.rim })
+    let line = y + tall / 2 + px(scale, 5.0)
+    let pen = x + gap
+    c.text(mut fonts, pen, line, japanese, big, colors.ink)
+    pen += fonts.width(japanese, big) + gap
+    c.text(mut fonts, pen, line, said, small, colors.soft)
+    pen += fonts.width(said, small) + gap
+    c.text(mut fonts, pen, line, out, small, colors.soft)
+}
