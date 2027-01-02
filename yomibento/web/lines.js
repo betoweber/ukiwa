@@ -1,5 +1,5 @@
 // What was read in games, newest first. The words of a line open their meaning, as in the overlay.
-import { api, art, copyButton, day, debounce, el, failed, heading, iconButton, ja, locale, memory, msg, onReach, pair, plural, reconcile, remove, ruby, saveButton, savedLink, segmented, speakButton, t, toast, upTo } from "./common.js";
+import { api, art, copyButton, day, debounce, el, failed, heading, icon, iconButton, ja, locale, memory, msg, onReach, pair, plural, reconcile, remove, ruby, saveButton, savedLink, segmented, shortDay, speakButton, t, toast, upTo } from "./common.js";
 import { kanjiBlock, senses } from "./entry.js";
 import { kanaField } from "./kana-input.js";
 import { reportLine } from "./report.js";
@@ -134,14 +134,20 @@ export default async function lines(box, app) {
 
   const row = s => {
     const said = s.translation && el("p", { class: "translation" }, s.translation);
+    const read = s.seen > 1 ? plural(s.seen, "read {n} time", "read {n} times") : "";
     return el("li", {}, ...text(s),
       el("div", { class: "line-actions" }, listen(s), copyButton(s.text),
         said ? iconButton("translate", t("Show translation"), { class: "ask", "aria-expanded": "false", onclick: e => e.currentTarget.setAttribute("aria-expanded", String(said.classList.toggle("shown"))) })
           : el("p", { class: "soft untranslated" }, t("No translation."))),
       said || "",
-      el("p", { class: "soft meta" }, el("span", {}, [day(s.at), s.seen > 1 && plural(s.seen, "read {n} time", "read {n} times")].filter(Boolean).join(" · ")),
-        iconButton("report", t("Report a problem"), { class: "quiet", onclick: () => reportLine(s) }),
-        iconButton("remove", t("Remove this line"), { class: "quiet danger", onclick: () => remove("sentences/" + encodeURIComponent(s.id), t("Line removed"), refresh) })));
+      // On a phone the two buttons stand as a column at the side of the line, and the count under them.
+      el("div", { class: "soft meta" },
+        el("span", { class: "when" }, el("span", { title: day(s.at) }, shortDay(s.at)),
+          s.source ? el("span", { class: "from", title: s.source }, s.source) : ""),
+        read ? el("span", { class: "seen", title: read }, icon("eye"), el("span", { "aria-hidden": "true" }, String(s.seen)), el("span", { class: "sr" }, read)) : "",
+        el("span", { class: "rail" },
+          iconButton("report", t("Report a problem"), { class: "quiet", onclick: () => reportLine(s) }),
+          iconButton("remove", t("Remove this line"), { class: "quiet danger", onclick: () => remove("sentences/" + encodeURIComponent(s.id), t("Line removed"), refresh) }))));
   };
 
   // What was selected with the mouse, as it was on the screen: the page has a box for each word and its reading above.

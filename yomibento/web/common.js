@@ -212,6 +212,7 @@ export function debounce(run, ms = 250) {
   return (...args) => { clearTimeout(wait); wait = setTimeout(() => run(...args), ms); };
 }
 export const day = unix => new Date(typeof unix === "number" ? unix * 1000 : unix).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" });
+export const shortDay = unix => new Date(typeof unix === "number" ? unix * 1000 : unix).toLocaleDateString(locale(), { day: "2-digit", month: "2-digit", year: "2-digit" });
 export const origin = x => x.sentence || x.text ? t("Automatic translation") : "";
 
 // Offline Japanese pronunciation via /api/speak (with Web Speech fallback when the voice is absent).
@@ -255,6 +256,7 @@ const DRAWN = {
   undo: "M8 5L4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11H9",
   add: "M12 5v14M5 12h14",
   report: "M6 21V4.5M6 5h12.5l-3 4.5 3 4.5H6",
+  eye: "M2.5 12C4.8 7.5 8.1 5.5 12 5.5s7.2 2 9.5 6.5c-2.3 4.5-5.6 6.5-9.5 6.5S4.8 16.5 2.5 12zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z",
   close: "M6 6l12 12M18 6L6 18",
   table: "M3 4h18v16H3zM3 9h18M3 15h18M9 4v16",
   picture: "M3 4h18v16H3zM4 17l6-6 4 4 3-3 3 4M8 8v.01",

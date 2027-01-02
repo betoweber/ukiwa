@@ -252,8 +252,10 @@ class Local(unittest.TestCase):
         self.until(lambda: not (self.data / "inbox.jsonl").exists() and not (self.data / "inbox.taking").exists())
         self.assertEqual(server.get("/api/sentences")["sentences"][0]["seen"], 1)
         self.assertEqual(server.get("/api/words")["words"], [first])
-        self.append(line | {"at": 2000.0})
+        self.append(line | {"at": 2000.0, "source": "Okami"})
         self.until(lambda: server.get("/api/sentences?q=cat")["sentences"][0]["seen"] == 2)
+        self.append(line | {"at": 3000.0})  # read again where nothing tells from what: what is known stays
+        self.until(lambda: server.get("/api/sentences?q=okami")["sentences"][0]["seen"] == 3)
         server.get("/api/words/1", method="DELETE")
         self.assertEqual(self.read("saved.txt"), "")
         self.append(word)  # an old save does not bring a removed word back
