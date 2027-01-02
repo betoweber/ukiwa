@@ -282,9 +282,10 @@ pub fn Canvas.text(mut c: Canvas, mut fonts: Fonts, x: i64, y: i64, text: str, s
 }
 
 /// The edge of a text, `out` pixels round it: each pixel takes the most of the letter that is beside it, and half as
-/// much from a corner, so that the gaps within a dense kanji do not fill up. Small letters take less.
+/// much from a corner, so that the gaps within a dense kanji do not fill up. Small letters take less, but for an edge
+/// of 100, which yellow letters need whole to stand on a bright page.
 pub fn Canvas.edge(mut c: Canvas, mut fonts: Fonts, x: i64, y: i64, text: str, size: u32, color: u32, force: u32, out: i64) needs { Letters } {
-    let strength = if size <= 14 { force * 60 / 100 } else if size <= 22 { force * 70 / 100 } else { force }
+    let strength = if force >= 100 { force } else if size <= 14 { force * 60 / 100 } else if size <= 22 { force * 70 / 100 } else { force }
     let round: [(i64, i64, u32); 8] = [(-1, 0, 100), (1, 0, 100), (0, -1, 100), (0, 1, 100), (-1, -1, 50), (1, -1, 50), (-1, 1, 50), (1, 1, 50)]
     let pen = x
     for ch in text.chars() {
