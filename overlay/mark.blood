@@ -3,10 +3,14 @@
 /// the game.
 namespace yomibento.overlay
 
-/// The veil over the picture, and how much of it stays on a text that was found, of 255.
+/// The veil over the picture, and how much of it stays on a text that was found, of 255. On such a text there is also a
+/// little white and a fine white edge, without which it is not seen on a dark box.
 priv const VEIL: u32 = 0x0A0A14
 priv const DARK: u32 = 107
-priv const FOUND: u32 = 61
+priv const FOUND: u32 = 71
+priv const GLASS: u32 = 26
+priv const RIM: u32 = 46
+priv const BAR: u32 = 179
 /// A press that moves less than this is a click, and a box must be this large.
 priv const STILL: i64 = 12
 priv const NARROW: i64 = 24
@@ -87,6 +91,25 @@ priv fn Canvas.lit(mut c: Canvas, from: Canvas, at: Area, radius: i64, veil: u32
 /// A line `thick` wide round this place.
 priv fn Canvas.ring(mut c: Canvas, at: Area, radius: i64, thick: i64, color: u32) {
     c.glass(at.x.to_i64(), at.y.to_i64(), at.w.to_i64(), at.h.to_i64(), radius, thick, 0, 0, color)
+}
+
+/// A line one pixel wide inside a place with round corners, which lets what is under it through.
+priv fn Canvas.outline(mut c: Canvas, at: Area, radius: i64, color: u32, alpha: u32) {
+    let (x, y, w, h) = (at.x.to_i64(), at.y.to_i64(), at.w.to_i64(), at.h.to_i64())
+    let r = std.num.max(std.num.min(radius, std.num.min(w, h) / 2), 1)
+    c.round(x + r, y, w - r * 2, 1, 0, color, alpha)
+    c.round(x + r, y + h - 1, w - r * 2, 1, 0, color, alpha)
+    c.round(x, y + r, 1, h - r * 2, 0, color, alpha)
+    c.round(x + w - 1, y + r, 1, h - r * 2, 0, color, alpha)
+    // The corners, a pixel at a time along the curve.
+    for k in 0..r {
+        let dx = (r - k).to_f64() - 0.5
+        let dy = std.f64.sqrt(std.num.max(r.to_f64() * r.to_f64() - dx * dx, 0.0))
+        let down = r - (dy + 0.5).to_i64()
+        for (cx, cy) in [(x + k, y + down), (x + w - 1 - k, y + down), (x + k, y + h - 1 - down), (x + w - 1 - k, y + h - 1 - down)] {
+            c.round(cx, cy, 1, 1, 0, color, alpha)
+        }
+    }
 }
 
 /// Whether a column of writing, which is marked down its side and not underneath.
@@ -178,10 +201,12 @@ pub fn Marking.paint(m: Marking, mut fonts: Fonts, scale: f64, colors: Colors, l
         for a in m.blocks[i] {
             let g = grown(a, px(scale, 1.5), px(scale, 2.0))
             c.lit(m.photo, g, px(scale, 4.0), FOUND)
+            c.round(g.x.to_i64(), g.y.to_i64(), g.w.to_i64(), g.h.to_i64(), px(scale, 4.0), 0xFFFFFF, GLASS)
+            c.outline(g, px(scale, 4.0), 0xFFFFFF, RIM)
             let bar = std.num.max(px(scale, 1.5), 1)
             let (x, y, w, h) = (g.x.to_i64(), g.y.to_i64(), g.w.to_i64(), g.h.to_i64())
-            if standing(a) { c.round(x + w - bar, y + px(scale, 2.0), bar, h - px(scale, 4.0), 0, colors.mark, 100) }
-            else { c.round(x + px(scale, 2.0), y + h - bar, w - px(scale, 4.0), bar, 0, colors.mark, 100) }
+            if standing(a) { c.round(x + w - bar, y + px(scale, 2.0), bar, h - px(scale, 4.0), 0, colors.mark, BAR) }
+            else { c.round(x + px(scale, 2.0), y + h - bar, w - px(scale, 4.0), bar, 0, colors.mark, BAR) }
         }
     }
     if m.over is .Some(i) && i < m.blocks.len() {
