@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- The icon of Study's window is sharp in the taskbar of KDE.
+- Small icons, as in a taskbar, show the yellow square with あ alone, which stays sharp.
 - Added to the Dock or to a phone's home screen, Study shows Ukiwa's icon, also in the online copy.
 
 ## [0.3.1] - 2027-01-02
