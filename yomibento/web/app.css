@@ -507,14 +507,14 @@ progress::-moz-progress-bar{background:var(--mint);border-radius:7px}
 .meta span{min-width:0}
 .meta>.when{display:flex;align-items:center;column-gap:6px;padding-right:2px}
 .meta>.rail{display:contents}
-.when>span,.rail>.seen{flex:none;white-space:nowrap}
-.when>span+span::before,.rail>.seen::before{content:"·";margin-right:6px;color:var(--soft);opacity:.55}
+.when>span,.meta>.seen{flex:none;white-space:nowrap}
+.when>span+span::before,.meta>.seen::before{content:"·";margin-right:6px;color:var(--soft);opacity:.55}
 /* Not the .from of a word's card. */
 .when>.from{display:block;font-size:inherit;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;font-weight:500;color:color-mix(in srgb,var(--ink) 45%,var(--soft))}
-.rail>.seen{display:inline-flex;align-items:center;padding-right:4px}
-.rail>.seen .icon{width:15px;height:15px;stroke-width:2;margin-right:4px}
+.meta>.seen{display:inline-flex;align-items:center;padding-right:4px}
+.meta>.seen .icon{width:15px;height:15px;stroke-width:2;margin-right:4px}
 .rail>button{flex:none}.rail>button:first-of-type{margin-left:auto}.rail>button:last-child{margin-right:-10px}
-/* A phone: what can be done with the line is a column at its side, and the date and the program have the whole width. */
+/* A phone: what can be done with the line is a column at its side, with how often it was read at the foot of it. */
 @media (max-width:640px){
   .lines li:not(.notes li,.senses li,.kanji li,.ladder li,.empty){display:grid;grid-template-columns:minmax(0,1fr) 44px;column-gap:6px;align-items:start;padding:16px 6px 14px 16px}
   .lines>li>.line{grid-column:1;grid-row:1}
@@ -523,12 +523,14 @@ progress::-moz-progress-bar{background:var(--mint);border-radius:7px}
   .lines>li>.translation{grid-column:1/-1;grid-row:4;padding-right:10px}
   .lines>li>.meta{display:contents}
   .meta>.when{grid-column:1/-1;grid-row:5;width:100%;margin-top:12px;padding-right:10px;column-gap:5px;font-size:13px}
+  .meta>.when:has(+.seen){grid-column:1;padding-right:0}
   .when>span+span::before{margin-right:5px}
-  .meta>.rail{grid-column:2;grid-row:1/span 2;display:flex;flex-direction:column;align-items:center;margin-top:-6px;font-size:13px}
-  .rail>.seen{height:22px;padding:0;gap:3px}
-  .rail>.seen::before{content:none}
-  .rail>.seen .icon{width:14px;height:14px;margin-right:0}
+  .meta>.seen{grid-column:2;grid-row:5;justify-self:center;margin-top:12px;padding:0;gap:3px;font-size:13px;line-height:1.55}
+  .meta>.seen::before{content:none}
+  .meta>.seen .icon{width:14px;height:14px;margin-right:0}
+  .meta>.rail{grid-column:2;grid-row:1/span 2;display:flex;flex-direction:column;align-items:center;margin-top:-6px}
   .rail>button,.rail>button:first-of-type,.rail>button:last-child{margin:0}
+  .rail>.danger{order:-1}
 }
 @media (max-width:899px){.lines-page .toolbar>.kana-field{flex-basis:100%}.lines li:not(.notes li,.senses li,.kanji li,.ladder li){padding:16px 14px 6px}.line{font-size:22px}
   /* A short word is touched a little beside it too. */
