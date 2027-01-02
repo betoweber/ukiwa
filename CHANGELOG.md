@@ -18,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A text that was still changing when the picture was taken, as the turning messages of some games, is read again.
 - Compound words such as 浮き輪 or 睡眠不足 are read as one word, and 一 is no longer taken for the long stroke at the start of a word.
 - In vertical text, a last column of one or two letters stays with its speech, and fewer 。, 、 and small っ are lost.
 - Small icons, as in a taskbar, show the yellow square with あ alone, which stays sharp.

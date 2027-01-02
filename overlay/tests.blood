@@ -1595,3 +1595,15 @@ test "turned, every theme keeps letters that stand out on what is behind them an
         assert colors_for(t.id, false).ink == t.colors.ink
     }
 }
+
+test "a text that changed while it was read is seen to have, and a still one is not" {
+    let (w, h) = (100u64, 40u64)
+    let before: Vec<u8> = Vec.filled(w * h * 4, 200)
+    let after = before.clone()
+    assert !moved_on(before.view_of(), after.view_of(), w, h, [10, 10, 30, 10], 10)
+    // Two more letters after the ones that were there.
+    for y in 12..18u64 { for x in 42..56u64 { for k in 0..3u64 { after[(y * w + x) * 4 + k] = 0 } } }
+    assert moved_on(before.view_of(), after.view_of(), w, h, [10, 10, 30, 10], 10)
+    // Far from the text, it is none of its business.
+    assert !moved_on(before.view_of(), after.view_of(), w, h, [10, 30, 10, 5], 5)
+}
