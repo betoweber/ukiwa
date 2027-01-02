@@ -129,6 +129,9 @@ priv const ROOM_UNDER: i64 = 12
 priv const BETWEEN: i64 = 8
 /// Between the sheet and the buttons that stand outside it.
 priv const GAP: i64 = 6
+/// How much that pill grows over and under its buttons, and at its ends.
+priv const OVER: i64 = 3
+priv const ASIDE_ENDS: i64 = 6
 
 /// `max_width` is what the monitor allows. `up` is how the strip is anchored: by its bottom (true),
 /// by its top, or not yet, while the game's text is unknown.
@@ -250,7 +253,7 @@ priv fn strip(v: View, c: Colors, mut fonts: Fonts, scale: f64, max_width: i64, 
     g.scene.height = g.y + if up && outside { 0 } else { g.p(ROOM_UNDER + if v.hands == .Keys && !up { 4 } else { 0 }) }
     g.scene.under = if !outside { 0 } else if up { g.scene.height - bottom } else { edge }
     g.scene.hidden = outside && v.bar_hidden && !v.is_idle() && !v.menu && !v.others
-    g.scene.dots = faint(own.panel, own.soft, 60)
+    g.scene.dots = faint(own.panel, own.soft, 50)
     move g.scene
 }
 
@@ -380,6 +383,9 @@ priv fn Page.bar(mut g: Page, v: View, mut fonts: Fonts, up: bool) needs { Lette
     let row = g.p(DOCK + 6)
     let nobody = probe(v, g.scale)
     let keys = if v.hands == .Keys { nobody.hints(mut fonts, 0, g.inner) } else { 0 }
+    // Outside the sheet the pill grows round its buttons.
+    let over: i64 = if g.outside { g.p(OVER) } else { 0 }
+    g.y += over
     if keys > 0 && !up { let _ = g.hints(mut fonts, (g.scene.width - keys) / 2, g.inner); g.y += g.p(HINTS + 6) }
     if v.is_idle() {
         // As high as the buttons it takes the place of, so that nothing else moves.
@@ -395,7 +401,7 @@ priv fn Page.bar(mut g: Page, v: View, mut fonts: Fonts, up: bool) needs { Lette
         let _ = g.dock(v, mut fonts, (g.scene.width - second) / 2, if up { g.y + row } else { g.y }, false, true)
         g.y += row
     }
-    g.y += g.p(DOCK)
+    g.y += g.p(DOCK) + over
     if keys > 0 && up { g.y += g.p(6); let _ = g.hints(mut fonts, (g.scene.width - keys) / 2, g.inner); g.y += g.p(HINTS) }
     g.scene.docked = g.scene.items.len()
     g.scene.bar = std.mem.take(mut g.scene.items)
@@ -537,15 +543,15 @@ priv fn Page.dock(mut g: Page, v: View, mut fonts: Fonts, x: i64, y: i64, text: 
                 .Recapture => { for s in round_arrow(at + size / 2, top + size / 2 + g.p(1), g.p(8), g.p(4), std.num.max(g.p(2), 2), g.c.ink, back) { g.scene.items.push(s.clone()) } }
                 // Three corners of a box that is being drawn, and the cross of what draws it.
                 .Mark => {
-                    g.drawn(at, top, size, 32, g.c.ink, [(8, 13), (8, 8), (13, 8)])
-                    g.drawn(at, top, size, 32, g.c.ink, [(17, 8), (21, 8), (21, 12)])
-                    g.drawn(at, top, size, 32, g.c.ink, [(8, 17), (8, 21), (12, 21)])
-                    g.drawn(at, top, size, 32, g.c.ink, [(21, 17), (21, 24)])
-                    g.drawn(at, top, size, 32, g.c.ink, [(17, 21), (24, 21)])
+                    g.drawn(at, top - g.p(1), size, 32, g.c.ink, [(8, 13), (8, 8), (13, 8)])
+                    g.drawn(at, top - g.p(1), size, 32, g.c.ink, [(17, 8), (21, 8), (21, 12)])
+                    g.drawn(at, top - g.p(1), size, 32, g.c.ink, [(8, 17), (8, 21), (12, 21)])
+                    g.drawn(at, top - g.p(1), size, 32, g.c.ink, [(21, 17), (21, 24)])
+                    g.drawn(at, top - g.p(1), size, 32, g.c.ink, [(17, 21), (24, 21)])
                 }
                 .Study => {
-                    g.drawn(at, top, size, 32, g.c.ink, [(16, 23), (13, 21), (8, 21), (8, 10), (13, 10), (16, 12), (19, 10), (24, 10), (24, 21), (19, 21), (16, 23)])
-                    g.drawn(at, top, size, 32, g.c.ink, [(16, 12), (16, 23)])
+                    g.drawn(at, top - g.p(1), size, 32, g.c.ink, [(16, 23), (13, 21), (8, 21), (8, 10), (13, 10), (16, 12), (19, 10), (24, 10), (24, 21), (19, 21), (16, 23)])
+                    g.drawn(at, top - g.p(1), size, 32, g.c.ink, [(16, 12), (16, 23)])
                 }
                 .Menu => {
                     let dot = std.num.max(g.p(4), 3)
@@ -565,6 +571,9 @@ priv fn Page.dock(mut g: Page, v: View, mut fonts: Fonts, x: i64, y: i64, text: 
     let thin = std.num.max(g.p(1), 1)
     // Outside the sheet the pill is a small sheet of its own.
     let (rim, fill) = if g.outside { (g.scene.rim, g.scene.fill) } else { (g.c.line, g.c.card) }
+    let over: i64 = if g.outside { g.p(OVER) } else { 0 }
+    let ends: i64 = if g.outside { g.p(ASIDE_ENDS) } else { 0 }
+    let (x, y, wide, h) = (x - ends, y - over, wide + ends * 2, h + over * 2)
     g.scene.items[sheet] = .Box { x, y, w: wide, h, r: h / 2, color: rim, alpha: 255 }
     g.scene.items[sheet + 1] = .Box { x: x + thin, y: y + thin, w: wide - thin * 2, h: h - thin * 2, r: h / 2 - thin, color: fill, alpha: 255 }
     wide
@@ -601,7 +610,9 @@ priv fn Page.lines(mut g: Page, v: View, mut fonts: Fonts, x: i64, y: i64, most:
     let end = g.p(28)
     let count = v.count()
     let label = "$count"
-    let px = g.size(15)
+    // Not under what can be read on a small strip.
+    let least: u32 = 15
+    let px = std.num.max(g.size(15), least)
     // Lines of writing beside it: a number alone was taken for the size of the letters.
     let drawing = g.p(16)
     let number = drawing + g.p(4) + fonts.width("$most", px) + g.p(4)
@@ -619,7 +630,7 @@ priv fn Page.lines(mut g: Page, v: View, mut fonts: Fonts, x: i64, y: i64, most:
     g.drawn(from, over, drawing, 28, g.c.soft, [(4, 6), (24, 6)])
     g.drawn(from, over, drawing, 28, g.c.soft, [(4, 14), (24, 14)])
     g.drawn(from, over, drawing, 28, g.c.soft, [(4, 22), (15, 22)])
-    g.text(from + drawing + g.p(4), y + g.p(23), px, g.c.ink, label)
+    g.text(from + drawing + g.p(4), y + g.p(24), px, g.c.ink, label)
     g.scene.hits.push(Hit { x: x + end, y, w: number, h: g.p(DOCK), act: .Count })
     if less { g.scene.hits.push(Hit { x, y, w: end, h: g.p(DOCK), act: .Less }) }
     if more { g.scene.hits.push(Hit { x: other, y, w: end, h: g.p(DOCK), act: .More }) }

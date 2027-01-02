@@ -257,7 +257,7 @@ pub fn Scene.paint(s: Scene, mut fonts: Fonts, height: i64, scroll: i64, radius:
     }
     if s.hidden && s.under > 0 {
         let (d, step) = (std.num.max(fine / 5, 3), std.num.max(fine / 2, 7))
-        let y = top + tall_sheet - d * 2 - rim
+        let y = top + tall_sheet - d - fine / 3
         for k in 0..3 { c.round(s.width / 2 - d / 2 + (k.to_i64() - 1) * step, y, d, d, d, s.dots, 255) }
     }
     if !through { c.solid() }
