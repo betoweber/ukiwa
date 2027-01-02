@@ -267,8 +267,9 @@ priv const BASE: i64 = 36
 priv fn Page.waiting(mut g: Page, v: View, mut fonts: Fonts) needs { Letters } {
     let text = v.text()
     if !text.is_empty() {
-        let above = if v.prefs.reading != "none" { g.p(READING) } else { 0 }
-        let below = if v.prefs.reading == "romaji" { g.p(LETTERS) } else { 0 }
+        let small = g.size(15).to_i64()
+        let above = if v.prefs.reading != "none" { std.num.max(g.p(READING), small + 4) } else { 0 }
+        let below = if v.prefs.reading == "romaji" { std.num.max(g.p(LETTERS), small + 6) } else { 0 }
         let px = g.size(30)
         let first = true
         for row in text.split("\n") {
@@ -465,6 +466,14 @@ pub fn faint(a: u32, b: u32, percent: u32) -> u32 {
 /// The buttons in one pill from `x` on, in groups: what is done with the `text` (hear it, copy it, a line more or less),
 /// and the `rest` (which of the texts this is, another picture, Study, the menu, close). Answers how wide it is.
 priv fn Page.dock(mut g: Page, v: View, mut fonts: Fonts, x: i64, y: i64, text: bool, rest: bool) -> i64 needs { Letters } {
+    let kept = g.c.clone()
+    g.c = g.surfaces(v)
+    let wide = g.docked(v, mut fonts, x, y, text, rest)
+    g.c = move kept
+    wide
+}
+
+priv fn Page.docked(mut g: Page, v: View, mut fonts: Fonts, x: i64, y: i64, text: bool, rest: bool) -> i64 needs { Letters } {
     let size = g.p(32)
     // The pill itself: how wide it is, is known at the end.
     let sheet = g.scene.items.len()
@@ -704,6 +713,13 @@ priv fn Page.sound(mut g: Page, x: i64, y: i64, size: i64, ink: u32, waves: u64)
 
 /// あ, an arrow down and a letter A: shows and hides the translation. Lit while that is open, an outline while it is not.
 priv fn Page.turn(mut g: Page, v: View, mut fonts: Fonts, x: i64, y: i64) needs { Letters } {
+    let kept = g.c.clone()
+    g.c = g.surfaces(v)
+    g.turned(v, mut fonts, x, y)
+    g.c = move kept
+}
+
+priv fn Page.turned(mut g: Page, v: View, mut fonts: Fonts, x: i64, y: i64) needs { Letters } {
     let items = std.mem.take(mut g.scene.items)
     let (w, h, r) = (g.p(TURN), g.p(TURN_HIGH), g.p(14))
     // Nor does it shine where it cannot be pressed.
@@ -834,7 +850,7 @@ priv fn cells(v: View, mut fonts: Fonts, scale: f64) -> Vec<Cell> needs { Letter
     let out: Vec<Cell> = []
     let .Some(line) = v.line else { return move out }
     let jp = scaled(scale, 30).to_u64().to_u32()
-    let small = scaled(scale, 15).to_u64().to_u32()
+    let small = std.num.max(scaled(scale, 15), 12).to_u64().to_u32()
     let opened = true
     let plain_before = false
     let at: u64 = 0
@@ -983,7 +999,7 @@ priv fn Page.sentence(mut g: Page, v: View, mut fonts: Fonts) needs { Letters } 
         // A row of other letters alone has no marks and no tiles to make room for.
         let plain = !tiles && !has_above && !has_below
         let base = above + g.p(if plain { 34 } else { BASE })
-        let height = above + g.p(if plain { 42 } else { WORDS }) + if has_below { std.num.max(g.p(LETTERS), small.to_i64() + 4) } else { 0 }
+        let height = above + g.p(if plain { 42 } else { WORDS }) + if has_below { std.num.max(g.p(LETTERS), small.to_i64() + 6) } else { 0 }
         x = g.pad
         for i in from..end {
             let c = all[i].clone()
@@ -1007,7 +1023,7 @@ priv fn Page.sentence(mut g: Page, v: View, mut fonts: Fonts) needs { Letters } 
             let tone = if v.solid == .Some(true) || !bare { Tone { flipped: false, edge: 0 } } else { v.tone ?? Tone { flipped: false, edge: 0 } }
             let inks = inks_of(v.prefs.theme, tone.flipped)
             let out = std.num.max(g.p(1), 1)
-            if !c.above.is_empty() { g.edged(middle - fonts.width(c.above, small) / 2, g.y + g.p(18), small, inks.kana, c.above, inks.edge, tone.edge, out) }
+            if !c.above.is_empty() { g.edged(middle - fonts.width(c.above, small) / 2, g.y + above - std.num.max(g.p(2), 2), small, inks.kana, c.above, inks.edge, tone.edge, out) }
             let w = fonts.width(c.text, jp)
             g.edged(middle - w / 2, g.y + base, jp, inks.ink, c.text, inks.edge, tone.edge, out)
             if c.tile {
@@ -1017,7 +1033,7 @@ priv fn Page.sentence(mut g: Page, v: View, mut fonts: Fonts) needs { Letters } 
                 g.fill(middle - w / 2, g.y + base + g.p(6), w, thick, thick, kind(c2, word.r#type).0)
                 if v.is_saved(word) { g.saved_mark(x + c.width - g.p(11), g.y + (if c.above.is_empty() && has_above { above - g.p(6) } else { 0 }) - g.p(4)) }
             }
-            if !c.below.is_empty() { g.edged(middle - fonts.width(c.below, small) / 2, g.y + base + g.p(27), small, inks.romaji, c.below, inks.edge, tone.edge, out) }
+            if !c.below.is_empty() { g.edged(middle - fonts.width(c.below, small) / 2, g.y + base + std.num.max(g.p(27), g.p(6) + std.num.max(g.p(3), 2) + small.to_i64() + 3), small, inks.romaji, c.below, inks.edge, tone.edge, out) }
             x += c.width
         }
         g.y += height
@@ -1025,6 +1041,16 @@ priv fn Page.sentence(mut g: Page, v: View, mut fonts: Fonts) needs { Letters } 
         from = end
         rows += 1
     }
+}
+
+/// The colours of what stands on the sheet: where the letters took the other colour, these do too, so that no dark
+/// block stands on a bright page. Those of Milk for a theme of light letters, and the other way round.
+priv fn Page.surfaces(g: Page, v: View) -> Colors {
+    let turned = v.solid != .Some(true) && v.tone is .Some(t) && t.flipped
+    if !turned { return g.c.clone() }
+    let next = theme_of(if v.prefs.theme == "milk" { "grape" } else { "milk" }).colors
+    next.panel = g.c.panel
+    move next
 }
 
 priv fn Page.edged(mut g: Page, x: i64, y: i64, size: u32, color: u32, text: str, edge: u32, force: u32, out: i64) {
@@ -1055,6 +1081,13 @@ priv fn Page.saved_mark(mut g: Page, x: i64, y: i64) {
 
 /// The translation on a small sheet across the strip, with a flag for one that is wrong.
 priv fn Page.translation(mut g: Page, v: View, mut fonts: Fonts) needs { Letters } {
+    let kept = g.c.clone()
+    g.c = g.surfaces(v)
+    g.translated(v, mut fonts)
+    g.c = move kept
+}
+
+priv fn Page.translated(mut g: Page, v: View, mut fonts: Fonts) needs { Letters } {
     if !v.can_translate() || !v.is_translated() { return }
     let text = if v.line is .Some(line) { line.translation.clone() } else { "" }
     if text.is_empty() && v.line.is_some() && !v.translating { return }

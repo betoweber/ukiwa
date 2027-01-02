@@ -281,6 +281,37 @@ pub fn Canvas.text(mut c: Canvas, mut fonts: Fonts, x: i64, y: i64, text: str, s
     c.inked(mut fonts, x, y, text, size, color, 100)
 }
 
+/// The edge of a text, `out` pixels round it: each pixel takes the most of the letter that is beside it, and half as
+/// much from a corner, so that the gaps within a dense kanji do not fill up. Small letters take less.
+pub fn Canvas.edge(mut c: Canvas, mut fonts: Fonts, x: i64, y: i64, text: str, size: u32, color: u32, force: u32, out: i64) needs { Letters } {
+    let strength = if size <= 14 { force * 60 / 100 } else if size <= 22 { force * 70 / 100 } else { force }
+    let round: [(i64, i64, u32); 8] = [(-1, 0, 100), (1, 0, 100), (0, -1, 100), (0, 1, 100), (-1, -1, 50), (1, -1, 50), (-1, 1, 50), (1, 1, 50)]
+    let pen = x
+    for ch in text.chars() {
+        let key = fonts.load(ch, size)
+        if fonts.glyph(key) is .Some(g) {
+            let (wide, tall) = (g.w.to_i64() + out * 2, g.h.to_i64() + out * 2)
+            let most: Vec<u32> = Vec.filled<u32>((wide * tall).to_u64(), 0)
+            for row in 0..g.h.to_i64() {
+                for col in 0..g.w.to_i64() {
+                    let ink = g.alpha[(row * g.w.to_i64() + col).to_u64()].to_u32()
+                    if ink == 0 { continue }
+                    for (dx, dy, part) in round {
+                        let at = ((row + out + dy * out) * wide + col + out + dx * out).to_u64()
+                        let there = ink * part / 100
+                        if there > most[at] { most[at] = there }
+                    }
+                }
+            }
+            let (left, top) = (pen + g.left.to_i64() - out, y - g.top.to_i64() - out)
+            for row in 0..tall {
+                for col in 0..wide { c.dot(left + col, top + row, color, most[(row * wide + col).to_u64()] * strength / 100) }
+            }
+            pen += g.advance.to_i64()
+        }
+    }
+}
+
 /// The same with `part` of 100 of the ink.
 pub fn Canvas.inked(mut c: Canvas, mut fonts: Fonts, x: i64, y: i64, text: str, size: u32, color: u32, part: u32) needs { Letters } {
     let pen = x

@@ -673,9 +673,8 @@ priv fn App.read_after(mut a: App, again: bool, was: Option<str>, found: Option<
     a.picture_width = size.0
     a.picture_height = size.1
     a.backdrop = .None
-    if (try { std.num.parse_u64(a.settings.ground)? } catch { _ => 90 }) < SHEET_ALONE {
-        try { a.backdrop = .Some(backdrop_of(std.sys.Fs.read(a.image)?.view_of(), size.0, size.1)) } catch { std.sys.IoError { .. } => {} }
-    }
+    // Also under a firm sheet: it may be made clearer while the strip is open.
+    try { a.backdrop = .Some(backdrop_of(std.sys.Fs.read(a.image)?.view_of(), size.0, size.1)) } catch { std.sys.IoError { .. } => {} }
     a.view.start()
     a.view.partly = !window.is_empty()
     let part: Vec<i64> = if window.is_empty() { [0, 0, 0, 0] } else { pixels_of(window.view_of(), size.0, size.1) }
@@ -832,6 +831,7 @@ priv fn App.follow(mut a: App, before: Settings) needs { Host } {
         a.put_back()
     }
     if before.theme != a.settings.theme || before.size != a.settings.size { a.marked = .None }
+    if before.ground != a.settings.ground || before.theme != a.settings.theme { a.view.tone = .None }
 }
 
 priv fn App.click(mut a: App, x: i64, y: i64) needs { Host } {

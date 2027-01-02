@@ -100,6 +100,9 @@ export function overlaySettings(facts, level) {
     sample.append(strip, el("div", { class: "behind" }, BEHIND.map(([id, name]) =>
       el("button", { type: "button", value: id, "aria-label": t(name), title: t(name), onclick: () => { behind = id; tone(); } }))));
     tone();
+    // Another theme turns the letters the other way.
+    const watch = new MutationObserver(() => sample.isConnected ? tone() : watch.disconnect());
+    watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-look"] });
     return el("div", { class: "strip-look" },
       row("大きさ", t("Size"), slider(t("Size"), "size", SIZES, facts.size, v => v + " %", "あ", v => strip.style.setProperty("--scale", v / 100), v => change("size", v))),
       row("背景", t("Background"), slider(t("Background"), "ground", GROUNDS, facts.ground, v => v + " %", "", v => { ground = Number(v); strip.style.setProperty("--ground", v + "%"); tone(); }, v => change("ground", v))),

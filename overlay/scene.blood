@@ -266,11 +266,7 @@ priv fn Canvas.put(mut c: Canvas, mut fonts: Fonts, item: Item, up: i64, height:
         .Edged { x, y, size, color, force, out, text } => {
             let at = y - up
             if at > 0 && at - size.to_i64() < height {
-                // Round the letters that are drawn after it: beside them, and weaker at the corners.
-                let round: [(i64, i64, u32); 8] = [(-1, 0, 100), (1, 0, 100), (0, -1, 100), (0, 1, 100), (-1, -1, 62), (1, -1, 62), (-1, 1, 62), (1, 1, 62)]
-                for (dx, dy, part) in round {
-                    c.inked(mut fonts, x + dx * out, at + dy * out, text, size, color, force * part / 100)
-                }
+                c.edge(mut fonts, x, at, text, size, color, force, out)
             }
         }
     }

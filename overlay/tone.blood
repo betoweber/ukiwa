@@ -73,6 +73,6 @@ pub fn tone_of(back: Backdrop, left: i64, top: i64, right: i64, bottom: i64, pan
     let against: u64 = 0
     for y in seen { if if dark_letters { y < 0.16 } else { y > 0.24 } { against += 1 } }
     let mixed = unsure || against * 5 >= seen.len()
-    let edge: u32 = if ground >= 60 { if mixed { 65 } else { 45 } } else if ground >= 45 { if mixed { 85 } else { 68 } } else if ground >= 30 { if mixed { 90 } else { 82 } } else { 90 }
+    let edge: u32 = if ground >= 60 { if mixed { 65 } else { 45 } } else if ground >= 45 { if mixed { 85 } else { 68 } } else if ground >= 30 { if mixed { 82 } else { 60 } } else if mixed { 85 } else { 55 }
     Tone { flipped: dark_letters != light, edge }
 }

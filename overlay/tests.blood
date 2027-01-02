@@ -1560,14 +1560,14 @@ fn one_colour(color: u32, other: u32, of_ten: u64) -> Backdrop { Backdrop { wide
 test "over a screen that shows through, the letters take the colour that can be read on it" {
     let grape = theme_of("grape").colors
     let night = tone_of(one_colour(0x000000, 0, 0), 0, 0, 80, 80, grape.panel, 15, false)
-    assert !night.flipped && night.edge == 90
+    assert !night.flipped && night.edge == 55
     let page = tone_of(one_colour(0xFFFFFF, 0, 0), 0, 0, 80, 80, grape.panel, 15, false)
     assert page.flipped
     // The light theme turns the other way.
     assert tone_of(one_colour(0x000000, 0, 0), 0, 0, 80, 80, theme_of("milk").colors.panel, 15, true).flipped
     // Half and half needs more of an edge than one colour.
-    assert tone_of(one_colour(0x000000, 0xFFFFFF, 4), 0, 0, 80, 80, grape.panel, 30, false).edge == 90
-    assert tone_of(one_colour(0x000000, 0, 0), 0, 0, 80, 80, grape.panel, 30, false).edge == 82
+    assert tone_of(one_colour(0x000000, 0xFFFFFF, 4), 0, 0, 80, 80, grape.panel, 30, false).edge == 82
+    assert tone_of(one_colour(0x000000, 0, 0), 0, 0, 80, 80, grape.panel, 30, false).edge == 60
     // A sheet that holds the letters by itself changes nothing, and nothing outside the picture is measured.
     let firm = tone_of(one_colour(0xFFFFFF, 0, 0), 0, 0, 80, 80, grape.panel, 75, false)
     assert !firm.flipped && firm.edge == 0
