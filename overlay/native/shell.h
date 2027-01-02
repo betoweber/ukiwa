@@ -36,7 +36,7 @@ int32_t yomibento_shell_pointer_held(void);
  * X and Y count from the strip's corner, AX and AY are on the desktop, as the monitors' places are. Empty after the wait. */
 int64_t yomibento_shell_wait(int32_t ms, char *out, size_t size);
 /* Writes a monitor's pixels to `path` as RGBA. 0 with the reason in `why` after a failure. */
-int32_t yomibento_shell_capture(const char *monitor, const char *path, uint32_t *width, uint32_t *height, char *why, size_t size);
+int32_t yomibento_shell_capture(const char *monitor, const char *path, int32_t whole, uint32_t *width, uint32_t *height, char *why, size_t size);
 
 /* The system's Japanese font. 0 when there is none. */
 int32_t yomibento_shell_font(void);

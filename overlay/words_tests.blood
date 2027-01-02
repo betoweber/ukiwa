@@ -14,7 +14,9 @@ priv fn not_shown() -> Vec<str> {
         "yomibento: {}",
         "Ukiwa: the text",
         // X names of keys.
-        "XF86", "Prior", "Next", "← →", "Enter", "Esc",
+        "XF86", "Prior", "Next", "← →", "Enter", "Esc",  "Shift+F9",
+        // A command.
+        "mark",
         "{}/Library/Application Support",
         // Names of programs, as their makers write them, and how one is told.
         "Firefox", "Chromium", "Chrome", "Edge", "Brave", "Vivaldi", "Zen", "firefox", "chromium", "chrome", "google-chrome", "msedge", "microsoft-edge", "brave",

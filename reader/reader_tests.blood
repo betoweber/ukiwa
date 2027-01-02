@@ -392,6 +392,14 @@ test "only what is in the window to read is read" {
     let under = Rect { left: 500, top: 690, right: 900, bottom: 730 }
     assert is_in(inside, all.part()) && is_in(beside, all.part())
     assert is_in(inside, some.part()) && !is_in(beside, some.part()) && !is_in(under, some.part())
+    // A box that was drawn takes of a line only what is in it, and not a line it barely touches.
+    let long = Rect { left: 100, top: 200, right: 900, bottom: 240 }
+    let .Some(half) = within_part(long, some.part(), true) else { assert false; return }
+    assert half.left == 400 && half.right == 900 && half.top == 200
+    let grazed = Rect { left: 500, top: 670, right: 900, bottom: 710 }
+    let barely = Rect { left: 500, top: 690, right: 900, bottom: 730 }
+    assert within_part(grazed, some.part(), true).is_some() && within_part(barely, some.part(), true).is_none()
+    assert within_part(long, some.part(), false).is_some()
 }
 
 test "running text comes a sentence at a time, the one under the mouse first" {

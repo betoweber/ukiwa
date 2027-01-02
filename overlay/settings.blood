@@ -10,6 +10,8 @@ pub struct Settings {
     pub reading: str = "romaji"
     pub translation: str = "show"
     pub read_key: str = NEW_KEY
+    /// Chooses on the screen what is read.
+    pub mark_key: str = "Shift+F9"
     /// Whether the shortcut that is new in 0.3.0 was offered, or another one was chosen since.
     pub offered: bool = false
     /// Whether Study was opened with its introduction because the overlay was the first one to be opened.

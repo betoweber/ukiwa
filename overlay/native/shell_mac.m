@@ -390,6 +390,7 @@ int32_t yomibento_shell_grab(int32_t which, uint32_t mods, const char *key) {
     char c = key[0] >= 'A' && key[0] <= 'Z' ? key[0] + 32 : key[0];
     int code = -1, n = atoi(key + (key[0] ? 1 : 0));
     if (!strcasecmp(key, "space")) code = kVK_Space;
+    else if (!strcasecmp(key, "escape")) code = kVK_Escape;
     else if (c == 'f' && n >= 1 && n <= 12) code = functions[n - 1];
     else if (!key[1] && c >= 'a' && c <= 'z') code = letters[c - 'a'];
     else if (!key[1] && c >= '0' && c <= '9') code = digits[c - '0'];
@@ -408,8 +409,9 @@ int32_t yomibento_shell_pointer_held(void) { return !CGCursorIsVisible(); }
 /* Waits for a callback on another thread, with an end. */
 static BOOL arrives(dispatch_semaphore_t s, int seconds) { return !dispatch_semaphore_wait(s, dispatch_time(DISPATCH_TIME_NOW, seconds * NSEC_PER_SEC)); }
 
-int32_t yomibento_shell_capture(const char *monitor, const char *path, uint32_t *width, uint32_t *height, char *why, size_t size) {
+int32_t yomibento_shell_capture(const char *monitor, const char *path, int32_t whole, uint32_t *width, uint32_t *height, char *why, size_t size) {
     @autoreleasepool {
+        (void)whole; /* The picture has no Dock either way. */
         if (!CGPreflightScreenCaptureAccess()) {
             CGRequestScreenCaptureAccess();
             snprintf(why, size, "macOS has to allow this first: System Settings, Privacy & Security, Screen & System Audio Recording, Ukiwa. Then open it again.");

@@ -21,6 +21,8 @@ pub enum Act {
     Switch,
     /// Read all of the screen and not only the window in front.
     Whole,
+    /// Choose on the screen what is read.
+    Mark,
     /// The strip never opens in the program being read, and that taken back.
     Never, Undo
 }
@@ -30,7 +32,7 @@ pub enum Act {
 pub enum Ask { Nothing, Offer, Taken }
 
 /// What a click asks the program to do beyond redrawing.
-pub enum Effect { Redraw, Close, Recapture, Study, Off, Settings, Analyze(str), Save { entry: i64, word: str }, Say(str), Copy(str), Report, Switch, Whole, Pin(bool), Never, Undo }
+pub enum Effect { Redraw, Close, Recapture, Study, Off, Settings, Analyze(str), Save { entry: i64, word: str }, Say(str), Copy(str), Report, Switch, Whole, Mark, Pin(bool), Never, Undo }
 
 /// Who has the mouse, where a game holds it for itself: the strip with the keys, the strip the keys alone, the game again
 /// or, where neither can be taken, still. `Free`: no game holds it.
@@ -467,6 +469,7 @@ priv fn View.done(mut v: View, act: Act) -> Effect {
         .Report => return .Report
         .Switch => return .Switch
         .Whole => return .Whole
+        .Mark => return .Mark
         .Off => return .Off
         .Close => return .Close
         .Recapture => return .Recapture
@@ -528,7 +531,7 @@ pub fn View.place(v: View) -> (u64, u64) {
     (0, v.order.len())
 }
 
-priv fn View.show_block(mut v: View, i: u64) -> Effect {
+pub fn View.show_block(mut v: View, i: u64) -> Effect {
     if i < v.blocks.len() && i != v.block {
         let text = v.blocks[i].clone()
         v.start()

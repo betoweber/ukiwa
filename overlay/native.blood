@@ -19,7 +19,7 @@ pub shareable extern service Native {
     fn ungrab(which: i32) = "yomibento_shell_ungrab"
     fn pointer_held() -> i32 = "yomibento_shell_pointer_held"
     fn wait(ms: i32, mut out: [u8]) -> i64 = "yomibento_shell_wait"
-    fn capture(monitor: std.ffi.CStr, path: std.ffi.CStr, mut width: u32, mut height: u32, mut why: [u8]) -> i32 = "yomibento_shell_capture"
+    fn capture(monitor: std.ffi.CStr, path: std.ffi.CStr, whole: i32, mut width: u32, mut height: u32, mut why: [u8]) -> i32 = "yomibento_shell_capture"
     fn font() -> i32 = "yomibento_shell_font"
     fn font_free() = "yomibento_shell_font_free"
     fn glyph(code: u32, size: u32, @ptr mut numbers: [i32], mut alpha: [u8]) -> i32 = "yomibento_shell_glyph"

@@ -100,6 +100,29 @@ pub fn Stage.show(mut s: Stage, x: i32, y: i32, move canvas: Canvas) needs { Hos
     s.canvas = .Some(move canvas)
 }
 
+/// Shows a picture over a whole monitor: the same window as the strip's, which is not cut to any shape.
+pub fn Stage.cover(mut s: Stage, x: i32, y: i32, move canvas: Canvas) needs { Host } {
+    s.shown = true
+    s.at = (x, y)
+    if !(std.os.target() is .Linux) {
+        Native.show(x - s.aimed.x, y - s.aimed.y, canvas.width.to_i32(), canvas.height.to_i32(), canvas.pixels.view_of())
+        return
+    }
+    let .Some(c) = s.conn else { return }
+    if s.window is .Some(w) { c.present(w, canvas.pixels.view_of(), canvas.width, canvas.height) }
+    else {
+        let w = c.window("Ukiwa", x, y, canvas.width, canvas.height, false)
+        s.shape.clear()
+        c.show(w)
+        c.present(w, canvas.pixels.view_of(), canvas.width, canvas.height)
+        s.window = .Some(w)
+    }
+    s.canvas = .Some(move canvas)
+}
+
+/// Whether the keys have to do for the mouse, which a game holds where we cannot take it.
+pub fn Stage.pointer_out(s: Stage) -> bool { s.taken == .Keys }
+
 /// Moves the strip as it is.
 pub fn Stage.move_to(mut s: Stage, x: i32, y: i32) needs { Host } {
     s.at = (x, y)
@@ -168,6 +191,12 @@ pub fn Stage.ungrab(mut s: Stage) needs { Host } {
     if std.os.target() is .Linux { if s.conn is .Some(c) { for g in s.grabbed { c.ungrab(g.0) } } }
     else { Native.ungrab(0); Native.ungrab(1) }
     s.grabbed = []
+}
+
+/// Esc, from wherever the keys are, while a picture is over the screen. On Linux the keys are taken instead.
+pub fn Stage.escape(mut s: Stage, on: bool) needs { Host } {
+    if std.os.target() is .Linux { return }
+    if on { let _ = s.grab(2, "Escape") } else { Native.ungrab(2) }
 }
 
 /// Puts a text where every program pastes from. False when that did not work.

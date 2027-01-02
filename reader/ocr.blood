@@ -368,14 +368,14 @@ pub fn goes_on(box: Rect, last: Rect) -> bool {
 
 /// Every line on the page. One at a time with the recognizer on several threads: as fast as
 /// several lines at once, and a third less memory.
-pub fn recognize(e: Engine, rgba: [u8], page: Page, part: Rect) -> Vec<Seen> needs { Ocr } fails { Fault } {
+pub fn recognize(e: Engine, rgba: [u8], page: Page, part: Rect, cut: bool) -> Vec<Seen> needs { Ocr } fails { Fault } {
     let out: Vec<Seen> = []
     // The detector's own box of each line. The one in `Seen` has room on both sides.
     let from: Vec<Rect> = []
     let boxes = e.detect(rgba, page, false)?
     boxes.sort_by { a, b => a.left.cmp(b.left) }
-    for box in boxes {
-        if !is_in(box, part) { continue }
+    for found in boxes {
+        let .Some(box) = within_part(found, part, cut) else { continue }
         let .Some(line) = e.read(rgba, page, box, false)? else { continue }
         let home: Option<u64> = .None
         for i in 0..from.len() { if goes_on(box, from[i]) && is_japanese(out[i].text) && is_japanese(line.text) { home = .Some(i); break } }
@@ -395,11 +395,25 @@ pub fn recognize(e: Engine, rgba: [u8], page: Page, part: Rect) -> Vec<Seen> nee
         from.push(box)
     }
     if !e.large { return out }
-    for box in e.detect(rgba, page, true)? {
-        if !is_in(box, part) || std.num.min(box.right - box.left, box.bottom - box.top) < LARGE_LEAST || read_already(out.view_of(), box) { continue }
+    for found in e.detect(rgba, page, true)? {
+        let .Some(box) = within_part(found, part, cut) else { continue }
+        if std.num.min(box.right - box.left, box.bottom - box.top) < LARGE_LEAST || read_already(out.view_of(), box) { continue }
         if e.read(rgba, page, box, true)? is .Some(line) { out = merge(move out, line.clone()) }
     }
     out
+}
+
+/// What is read of a line found at `box`: all of it where its middle is in the window; of a box the person drew, what
+/// is inside, unless that is less than half of the line's thickness.
+pub fn within_part(box: Rect, part: Rect, cut: bool) -> Option<Rect> {
+    if !cut { return if is_in(box, part) { .Some(box) } else { .None } }
+    let inside = Rect {
+        left: std.num.max(box.left, part.left), top: std.num.max(box.top, part.top),
+        right: std.num.min(box.right, part.right), bottom: std.num.min(box.bottom, part.bottom),
+    }
+    let half = std.num.max(std.num.min(box.right - box.left, box.bottom - box.top) / 2, 3)
+    if inside.right - inside.left < half || inside.bottom - inside.top < half { return .None }
+    .Some(inside)
 }
 
 /// Whether the middle of a line is in `part`, the window to read.

@@ -65,7 +65,7 @@ priv fn see(mut loaded: Loaded, places: Places, q: Request) -> Vec<Found> needs 
     let pixels = load_picture(q)?
     if loaded.engine is .None { loaded.engine = .Some(Engine.open(places)?) }
     let .Some(engine) = loaded.engine else { fail Fault { message: "Text recognition is not loaded" } }
-    only(blocks_at(recognize(engine, pixels.view_of(), Page { width: q.width, height: q.height }, q.part())?, q.mouse()), q.only)
+    only(blocks_at(recognize(engine, pixels.view_of(), Page { width: q.width, height: q.height }, q.part(), q.cut)?, q.mouse()), q.only)
 }
 
 /// The words side, opened the first time. `keep_words` puts it back.

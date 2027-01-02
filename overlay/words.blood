@@ -97,6 +97,18 @@ priv fn exact(english: str) -> str {
         "Always open here  ここに固定" => "Abrir sempre aqui  ここに固定",
         "Open by the text again  固定を外す" => "Voltar a abrir junto do texto  固定を外す",
         "close" => "fechar"
+        "Finding text…" => "Procurando texto…"
+        "Drag now · [Esc] cancel" => "Arraste já · [Esc] sair"
+        "Keys only" => "Só teclado"
+        "[← ↑ ↓ →] choose · [Enter] read · [Esc] cancel" => "[← ↑ ↓ →] escolher · [Enter] ler · [Esc] sair"
+        "Pick on screen" => "Marcar na tela"
+        "Click or drag · [Esc] or right-click cancel" => "Clique ou arraste · [Esc] ou botão direito sai"
+        "No text found" => "Nenhum texto achado"
+        "Drag a box · [Esc] cancel" => "Arraste uma caixa · [Esc] sair"
+        "No text in this area" => "Nenhum texto nesta área"
+        "Try again · [Esc] cancel" => "Tente de novo · [Esc] sair"
+        "Area too small" => "Área pequena demais"
+        "Drag a bit more · [Esc] cancel" => "Arraste um pouco mais · [Esc] sair"
         "buttons" => "botões"
         "trans." => "trad."
         "card" => "cartão"
@@ -170,6 +182,8 @@ priv fn exact(english: str) -> str {
         "Close  閉じる" => "Fechar  閉じる",
         "Menu  メニュー" => "Menu  メニュー",
         "Read again  読み直す" => "Ler de novo  読み直す",
+        "Pick on screen  画面で選ぶ" => "Marcar na tela  画面で選ぶ",
+        "read" => "ler",
         "Listen  読み上げ" => "Ouvir  読み上げ",
         "Copy  コピー" => "Copiar  コピー",
         "Fewer lines  表示を減らす" => "Menos linhas  表示を減らす",

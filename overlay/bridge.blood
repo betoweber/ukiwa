@@ -104,18 +104,18 @@ pub fn pixels_of(part: [i64], width: u64, height: u64) -> Vec<i64> {
 }
 
 /// Writes one monitor's pixels to `path` as RGBA and answers their size, or why it could not.
-pub fn capture(monitor: str, path: str) -> Result<(u64, u64), str> needs { Host } {
+pub fn capture(monitor: str, path: str, whole: bool) -> Result<(u64, u64), str> needs { Host } {
     if !(std.os.target() is .Linux) {
         let width: u32 = 0
         let height: u32 = 0
         let why = Vec.filled<u8>(512, 0)
         let ok = provide { std.mem.Arena } {
-            try { Native.capture(std.ffi.CStr.from_str(monitor)?, std.ffi.CStr.from_str(path)?, mut width, mut height, mut why.items.slice_mut(0, 512)) != 0 } catch { std.Malformed { .. } => false }
+            try { Native.capture(std.ffi.CStr.from_str(monitor)?, std.ffi.CStr.from_str(path)?, if whole { 1i32 } else { 0i32 }, mut width, mut height, mut why.items.slice_mut(0, 512)) != 0 } catch { std.Malformed { .. } => false }
         }
         return if ok { .Ok((width.to_u64(), height.to_u64())) } else { .Err(until_nul(why.view_of())) }
     }
     try {
-        let size = yomibento.desktop.capture_rgba(monitor, path)?
+        let size = yomibento.desktop.capture_rgba(monitor, path, whole)?
         .Ok((size.width.to_u64(), size.height.to_u64()))
     } catch { yomibento.desktop.Unavailable { message } => .Err(message.clone()) }
 }

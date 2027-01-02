@@ -25,7 +25,7 @@ priv fn run() -> u8 needs { yomibento.desktop.Desktop, std.sys.Stdio } {
             say("before ${memory()}")
             for i in 0..3 {
                 let t = std.sys.Clock.now()
-                let size = yomibento.desktop.capture_rgba(name, out)?
+                let size = yomibento.desktop.capture_rgba(name, out, false)?
                 say("capture $i: ${size.width}x${size.height}, ${ms(t)} ms")
             }
             say("after ${memory()}")

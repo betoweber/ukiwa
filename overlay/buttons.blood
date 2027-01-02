@@ -110,6 +110,7 @@ pub fn told(v: View, act: Act) -> str {
         .Close => "Close  閉じる"
         .Menu => "Menu  メニュー"
         .Recapture => "Read again  読み直す"
+        .Mark => "Pick on screen  画面で選ぶ"
         .SayLine => "Listen  読み上げ"
         .Copy => "Copy  コピー"
         .Less => "Fewer lines  表示を減らす"

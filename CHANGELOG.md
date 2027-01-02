@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Pick on screen** (Shift+F9, or the new button on the strip): the screen stands still, the texts on it light up, and a click reads one; drag a box to read only what is in it.
 - The strip comes in five sizes, and its background goes down to almost clear.
 - Where the screen shows through, the letters turn dark over a light screen and light over a dark one, with a fine edge.
 - Lines say which game or program they were read in. In a browser only the browser's name is kept.
