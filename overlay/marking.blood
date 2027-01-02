@@ -56,6 +56,7 @@ pub fn App.mark_screen(mut a: App) needs { Host } {
     let at: (i64, i64) = if mouse is .Some(m) { (m.0 * size.0.to_i64() / 10_000, m.1 * size.1.to_i64() / 10_000) } else { (-1, -1) }
     a.read_part(Area { x: 0, y: 0, w: 0, h: 0 }, false, at)
     a.paint_marking()
+    a.stage.escape(true)
     a.until = std.sys.Clock.now() + MARK_STAYS
 }
 
@@ -144,6 +145,7 @@ priv fn App.stop_marking(mut a: App) needs { Host } {
     a.marking = []
     a.shot = []
     a.until = 0
+    a.stage.escape(false)
     a.stage.give_back(true)
     a.stage.hide()
     // The strip is placed anew.

@@ -595,6 +595,7 @@ pub fn App.close(mut a: App) needs { Host } {
     if !a.marking.is_empty() {
         a.marking = []
         a.shot = []
+        a.stage.escape(false)
         a.stage.give_back(true)
         a.spot = .None
         // Nothing of it was read for the person.

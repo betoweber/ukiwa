@@ -390,6 +390,7 @@ int32_t yomibento_shell_grab(int32_t which, uint32_t mods, const char *key) {
     char c = key[0] >= 'A' && key[0] <= 'Z' ? key[0] + 32 : key[0];
     int code = -1, n = atoi(key + (key[0] ? 1 : 0));
     if (!strcasecmp(key, "space")) code = kVK_Space;
+    else if (!strcasecmp(key, "escape")) code = kVK_Escape;
     else if (c == 'f' && n >= 1 && n <= 12) code = functions[n - 1];
     else if (!key[1] && c >= 'a' && c <= 'z') code = letters[c - 'a'];
     else if (!key[1] && c >= '0' && c <= '9') code = digits[c - '0'];

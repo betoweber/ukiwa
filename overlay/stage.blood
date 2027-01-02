@@ -193,6 +193,12 @@ pub fn Stage.ungrab(mut s: Stage) needs { Host } {
     s.grabbed = []
 }
 
+/// Esc, from wherever the keys are, while a picture is over the screen. On Linux the keys are taken instead.
+pub fn Stage.escape(mut s: Stage, on: bool) needs { Host } {
+    if std.os.target() is .Linux { return }
+    if on { let _ = s.grab(2, "Escape") } else { Native.ungrab(2) }
+}
+
 /// Puts a text where every program pastes from. False when that did not work.
 pub fn Stage.give(mut s: Stage, text: str) -> bool needs { Host } {
     if !(std.os.target() is .Linux) {

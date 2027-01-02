@@ -316,6 +316,7 @@ int32_t yomibento_shell_grab(int32_t which, uint32_t mods, const char *key) {
     if (mods & 8) m |= MOD_ALT;
     if (mods & 64) m |= MOD_WIN;
     if (!strcmp(key, "space") || !strcmp(key, "Space")) k = VK_SPACE;
+    else if (!strcmp(key, "Escape")) k = VK_ESCAPE;
     else if ((key[0] == 'F' || key[0] == 'f') && key[1]) { int n = atoi(key + 1); k = n >= 1 && n <= 24 ? VK_F1 + n - 1 : 0; }
     else if (!key[1] && key[0] >= 'a' && key[0] <= 'z') k = key[0] - 32;
     else if (!key[1] && ((key[0] >= '0' && key[0] <= '9') || (key[0] >= 'A' && key[0] <= 'Z'))) k = key[0];
